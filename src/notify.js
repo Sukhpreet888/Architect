@@ -15,6 +15,11 @@ const verification = async (user) => await send({
   title: `Welcome to ARCHFLOW, ${user.name}`, intro: 'Please confirm your email address to finish creating your account.',
   cta: { label: 'Verify email', url: url(`/verify/${user.verify_token}`) },
 });
+const verificationCode = async (user, code, minutes) => await send({
+  to: user.email, category: 'account', subject: `${code} is your ARCHFLOW verification code`,
+  title: `Hi ${user.name}, verify your email`, intro: `Enter this code on the ARCHFLOW verification page. It expires in ${minutes} minutes.`,
+  code, footer: "If you didn't create an ARCHFLOW account, you can ignore this email. Never share this code with anyone.",
+});
 const passwordReset = async (user, tok) => await send({
   to: user.email, category: 'account', subject: 'Reset your ARCHFLOW password',
   title: 'Password reset requested', intro: 'Use the link below within 1 hour to choose a new password. If you did not request this, ignore this email.',
@@ -265,7 +270,7 @@ const siteVisitScheduled = async (visit, project, reminder) => {
 };
 
 module.exports = {
-  verification, passwordReset, workspaceCreated, invite, roleChanged, subscriptionActivated, paymentFailed, billingReceipt,
+  verification, verificationCode, passwordReset, workspaceCreated, invite, roleChanged, subscriptionActivated, paymentFailed, billingReceipt,
   trialReminder, renewalReminder, usageLimitReached, projectCreated, phaseCompleted, projectClosed, taskAssigned, taskUpdated,
   taskDueReminder, approvalRequested, approvalDecision, approvalFinal, approvalPendingReminder, documentVersion,
   invoiceIssued, invoiceReminder, paymentReceived, expenditureSubmitted, expenditureDecided, budgetAlert, reorderAlert, siteVisitScheduled,

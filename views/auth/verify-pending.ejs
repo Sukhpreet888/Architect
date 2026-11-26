@@ -1,8 +1,21 @@
 <%- include('../partials/head') %>
 <div class="card">
   <h2>Verify your email</h2>
-  <p>We emailed a verification link to <b><%= user.email %></b>. Click it to continue setting up your workspace.</p>
-  <form method="post" action="/verify/resend"><button class="btn ghost">Resend verification email</button></form>
+  <p>We sent a <b>6-digit code</b> to <b><%= user.email %></b>. Enter it below to finish creating your account. The code expires in <%= minutes %> minutes.</p>
+  <% if (!emailConfigured) { %>
+    <div class="flash error" style="margin:12px 0">Email delivery isn't set up on this ARCHFLOW server yet, so verification codes can't be delivered. Please ask the site administrator to connect an email service (SMTP settings).</div>
+  <% } %>
+  <form method="post" action="/verify/code" class="otp-form">
+    <label for="otp">Verification code</label>
+    <input id="otp" name="code" class="otp-input" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" placeholder="••••••" required autofocus>
+    <p><button class="btn" style="width:100%;justify-content:center">Verify email</button></p>
+  </form>
+  <p class="muted small" style="margin-bottom:6px">Didn't get it? Check your spam or promotions folder, or request a new code.</p>
+  <form method="post" action="/verify/resend"><button class="btn ghost">Send a new code</button></form>
   <form method="post" action="/logout" style="margin-top:12px"><button class="btn sm grey">Use a different account</button></form>
 </div>
+<script>
+const otp = document.getElementById('otp');
+otp.addEventListener('input', () => { otp.value = otp.value.replace(/\D/g, '').slice(0, 6); if (otp.value.length === 6) otp.form.requestSubmit(); });
+</script>
 <%- include('../partials/foot') %>

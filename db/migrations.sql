@@ -13,3 +13,8 @@ ALTER TABLE archflow.cost_budgets ENABLE ROW LEVEL SECURITY;
 -- 2026-11: project / site photo
 ALTER TABLE archflow.projects ADD COLUMN IF NOT EXISTS photo_name TEXT;
 ALTER TABLE archflow.projects ADD COLUMN IF NOT EXISTS photo_size bigint NOT NULL DEFAULT 0;
+-- 2026-11: email verification by one-time code (OTP); only a hash of the code is stored
+ALTER TABLE archflow.users ADD COLUMN IF NOT EXISTS verify_code_hash TEXT;
+ALTER TABLE archflow.users ADD COLUMN IF NOT EXISTS verify_expires TEXT;
+ALTER TABLE archflow.users ADD COLUMN IF NOT EXISTS verify_attempts INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE archflow.users ADD COLUMN IF NOT EXISTS verify_sent_at TEXT;

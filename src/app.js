@@ -18,6 +18,7 @@ app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge
 // ---- health check (add ?db=1 to also check the database connection)
 app.get('/health', async (req, res) => {
   const out = { ok: true, database: db.driver(), storage: require('./storage').useSupabase ? 'supabase' : 'local', email: C.config.mail.host ? 'smtp' : 'log-only' };
+  if (req.query.smtp) { const v = await require('./email').verifyTransport(); out.smtp = !v.configured ? 'not configured' : v.ok ? 'ok' : `error: ${v.error}`; }
   if (req.query.db) {
     try { await db.get('SELECT 1 AS one'); out.db = 'ok'; } catch (e) { console.error('[health] database error:', e.message); out.ok = false; out.db = 'error — see function logs'; }
   }

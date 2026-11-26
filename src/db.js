@@ -91,7 +91,7 @@ function ready() {
       if (!r.rows[0] || !r.rows[0].t) await driver.exec(SCHEMA);
       // upgrades for databases created by older versions (only run when the newest change is missing)
       const m = await driver.query(`SELECT 1 FROM information_schema.columns
-        WHERE table_schema = 'archflow' AND table_name = 'projects' AND column_name = 'photo_size'`, []);
+        WHERE table_schema = 'archflow' AND table_name = 'users' AND column_name = 'verify_sent_at'`, []);
       if (!m.rows.length) await driver.exec(MIGRATIONS);
     })().catch((e) => { readyPromise = null; throw e; });
   }
