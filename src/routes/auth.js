@@ -5,17 +5,14 @@ const N = require('../notify');
 const { config } = require('../config');
 const { hashPassword, checkPassword, token, isEmail } = require('../util');
 
-const crypto = require('crypto');
-
-// ---- email verification by one-time code (OTP)
-const OTP_MINUTES = 10; const OTP_MAX_ATTEMPTS = 5; const RESEND_SECONDS = 60;
-const codeHash = (userId, code) => crypto.createHmac('sha256', config.sessionSecret).update(`${userId}:${code}`).digest('hex');
-/** Create a fresh 6-digit code for the user (only its hash is stored) and email it. */
-async function sendCode(user) {
-  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
-  await db.run('UPDATE users SET verify_code_hash = ?, verify_expires = ?, verify_attempts = 0, verify_sent_at = ? WHERE id = ?',
-    codeHash(user.id, code), new Date(Date.now() + OTP_MINUTES * 60000).toISOString(), new Date().toISOString(), user.id);
-  await N.verificationCode(user, code, OTP_MINUTES);
+// ---- email verification by link
+const LINK_HOURS = 24; const RESEND_SECONDS = 60;
+/** Create a fresh single-use verification link (valid 24 hours) and email it to the user. */
+async function sendVerificationLink(user) {
+  const t = token();
+  await db.run('UPDATE users SET verify_token = ?, verify_expires = ?, verify_sent_at = ? WHERE id = ?',
+    t, new Date(Date.now() + LINK_HOURS * 3600000).toISOString(), new Date().toISOString(), user.id);
+  await N.verification({ ...user, verify_token: t }, LINK_HOURS);
 }
 const secondsSince = (iso) => (iso ? (Date.now() - Date.parse(iso)) / 1000 : Infinity);
 
@@ -42,50 +39,35 @@ router.post('/register', async (req, res) => {
     req.flash('success', 'Welcome! As the first user of this ARCHFLOW installation your account is verified. Set up SMTP so teammates receive their emails.');
     return res.redirect('/dashboard');
   }
-  await sendCode({ id, name, email });
+  await sendVerificationLink({ id, name, email });
   res.redirect('/verify-pending');
 });
 
 router.get('/verify-pending', (req, res) => {
   if (!req.user) return res.redirect('/login');
   if (req.user.email_verified) return res.redirect('/dashboard');
-  res.render('auth/verify-pending', { title: 'Verify your email', emailConfigured: !!config.mail.host, minutes: OTP_MINUTES });
-});
-router.post('/verify/code', async (req, res) => {
-  if (!req.user) return res.redirect('/login');
-  const u = await db.get('SELECT * FROM users WHERE id = ?', req.user.id);
-  if (u.email_verified) return res.redirect('/dashboard');
-  const code = String(req.body.code || '').replace(/\D/g, '');
-  const fail = (m) => { req.flash('error', m); return res.redirect('/verify-pending'); };
-  if (code.length !== 6) return fail('Enter the 6-digit code from the email.');
-  if (!u.verify_code_hash || !u.verify_expires) return fail('Request a new code below.');
-  if (u.verify_attempts >= OTP_MAX_ATTEMPTS) return fail('Too many incorrect attempts. Request a new code below.');
-  if (Date.parse(u.verify_expires) < Date.now()) return fail('That code has expired. Request a new code below.');
-  const ok = crypto.timingSafeEqual(Buffer.from(codeHash(u.id, code)), Buffer.from(u.verify_code_hash));
-  if (!ok) {
-    await db.run('UPDATE users SET verify_attempts = verify_attempts + 1 WHERE id = ?', u.id);
-    const left = OTP_MAX_ATTEMPTS - u.verify_attempts - 1;
-    return fail(left > 0 ? `That code is incorrect. ${left} attempt${left === 1 ? '' : 's'} left.` : 'Too many incorrect attempts. Request a new code below.');
-  }
-  await db.run('UPDATE users SET email_verified = 1, verify_token = NULL, verify_code_hash = NULL, verify_expires = NULL, verify_attempts = 0 WHERE id = ?', u.id);
-  req.flash('success', 'Email verified. Let\'s set up your workspace.');
-  res.redirect('/dashboard');
+  res.render('auth/verify-pending', { title: 'Verify your email', emailConfigured: !!config.mail.host, hours: LINK_HOURS });
 });
 router.post('/verify/resend', async (req, res) => {
   if (!req.user) return res.redirect('/login');
   const u = await db.get('SELECT * FROM users WHERE id = ?', req.user.id);
   if (!u.email_verified) {
     const wait = Math.ceil(RESEND_SECONDS - secondsSince(u.verify_sent_at));
-    if (wait > 0) { req.flash('error', `Please wait ${wait} seconds before requesting another code.`); return res.redirect('/verify-pending'); }
-    await sendCode(u);
-    req.flash('success', `A new verification code was sent to ${u.email}.`);
+    if (wait > 0) { req.flash('error', `Please wait ${wait} seconds before requesting another email.`); return res.redirect('/verify-pending'); }
+    await sendVerificationLink(u);
+    req.flash('success', `A new verification link was sent to ${u.email}.`);
   }
   res.redirect('/verify-pending');
 });
 router.get('/verify/:token', async (req, res) => {
   const u = await db.get('SELECT * FROM users WHERE verify_token = ?', req.params.token);
   if (!u) { req.flash('error', 'That verification link is invalid or has already been used.'); return res.redirect(req.user ? '/verify-pending' : '/login'); }
-  await db.run('UPDATE users SET email_verified = 1, verify_token = NULL WHERE id = ?', u.id);
+  if (u.verify_expires && Date.parse(u.verify_expires) < Date.now()) {
+    req.session.userId = u.id;
+    req.flash('error', 'That verification link has expired. Send yourself a new one below.');
+    return res.redirect('/verify-pending');
+  }
+  await db.run('UPDATE users SET email_verified = 1, verify_token = NULL, verify_expires = NULL WHERE id = ?', u.id);
   req.session.userId = u.id;
   req.flash('success', 'Email verified. Let\'s set up your workspace.');
   res.redirect('/dashboard');

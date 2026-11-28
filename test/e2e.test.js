@@ -54,48 +54,36 @@ async function signup(c, name, email) {
   let r = await c.post('/register', { name, email, password: 'password123' });
   assert.equal(r.location, '/verify-pending');
   const u = await db.get('SELECT * FROM users WHERE email = ?', email);
-  const codeMails = async () => emails('to_email = ? AND subject LIKE ?', email, '% is your ARCHFLOW verification code');
-  let mails = await codeMails();
-  assert.equal(mails.length, 1, 'verification code emailed');
-  const code1 = mails[0].subject.slice(0, 6);
-  assert.match(code1, /^\d{6}$/);
-  assert.match(mails[0].body_html, new RegExp(code1), 'code shown in the email');
-  assert.ok(!(await db.get('SELECT verify_code_hash FROM users WHERE id = ?', u.id)).verify_code_hash.includes(code1), 'only a hash is stored');
+  const linkMails = async () => emails('to_email = ? AND subject = ?', email, 'Verify your email for ARCHFLOW');
+  let mails = await linkMails();
+  assert.equal(mails.length, 1, 'verification email sent to the entered address');
+  const linkOf = (m) => m.body_html.match(/href="https?:\/\/[^"]+(\/verify\/[0-9a-f]{32,})"/)[1];
+  const link1 = linkOf(mails[0]);
+  assert.ok(mails[0].body_html.includes(`href="${require('../src/config').config.appUrl}/verify/`), 'link points at the portal');
   r = await c.get('/verify-pending');
-  assert.match(r.text, /6-digit code/);
-  // wrong code is rejected and counted
-  const wrong = code1 === '000000' ? '111111' : '000000';
-  r = await c.post('/verify/code', { code: wrong });
-  assert.equal(r.location, '/verify-pending');
-  assert.equal((await db.get('SELECT email_verified, verify_attempts FROM users WHERE id = ?', u.id)).verify_attempts, 1);
-  // resend is rate-limited (60s)
+  assert.match(r.text, /verification link/);
+  // resend is rate-limited, then issues a fresh link and the old one stops working
   await c.post('/verify/resend', {});
-  assert.equal((await codeMails()).length, 1, 'resend blocked during cooldown');
+  assert.equal((await linkMails()).length, 1, 'resend blocked during cooldown');
   await db.run('UPDATE users SET verify_sent_at = ? WHERE id = ?', new Date(Date.now() - 61000).toISOString(), u.id);
   await c.post('/verify/resend', {});
-  mails = await codeMails();
-  assert.equal(mails.length, 2, 'new code sent after cooldown');
-  const code2 = mails[1].subject.slice(0, 6);
-  if (code2 !== code1) {
-    r = await c.post('/verify/code', { code: code1 });
-    assert.equal((await db.get('SELECT email_verified FROM users WHERE id = ?', u.id)).email_verified, 0, 'old code no longer valid');
-  }
-  // after 5 wrong attempts even the right code is refused until a new one is requested
-  await db.run('UPDATE users SET verify_attempts = 5 WHERE id = ?', u.id);
-  r = await c.post('/verify/code', { code: code2 });
-  assert.equal((await db.get('SELECT email_verified FROM users WHERE id = ?', u.id)).email_verified, 0, 'locked after too many attempts');
-  await db.run('UPDATE users SET verify_attempts = 0 WHERE id = ?', u.id);
-  // an expired code is refused
-  const exp = (await db.get('SELECT verify_expires FROM users WHERE id = ?', u.id)).verify_expires;
+  mails = await linkMails();
+  assert.equal(mails.length, 2, 'new link sent after cooldown');
+  const link2 = linkOf(mails[1]);
+  r = await c.get(link1);
+  assert.equal((await db.get('SELECT email_verified FROM users WHERE id = ?', u.id)).email_verified, 0, 'old link no longer valid');
+  // an expired link is refused
   await db.run('UPDATE users SET verify_expires = ? WHERE id = ?', new Date(Date.now() - 1000).toISOString(), u.id);
-  r = await c.post('/verify/code', { code: code2 });
-  assert.equal((await db.get('SELECT email_verified FROM users WHERE id = ?', u.id)).email_verified, 0, 'expired code refused');
-  await db.run('UPDATE users SET verify_expires = ? WHERE id = ?', exp, u.id);
-  // correct code (spaces allowed) verifies the account
-  r = await c.post('/verify/code', { code: `${code2.slice(0, 3)} ${code2.slice(3)}` });
+  r = await c.get(link2);
+  assert.equal(r.location, '/verify-pending');
+  assert.equal((await db.get('SELECT email_verified FROM users WHERE id = ?', u.id)).email_verified, 0, 'expired link refused');
+  await db.run('UPDATE users SET verify_expires = ? WHERE id = ?', new Date(Date.now() + 3600000).toISOString(), u.id);
+  // clicking the link verifies the account and continues into the portal
+  r = await c.get(link2);
   assert.equal(r.location, '/dashboard');
-  const done = await db.get('SELECT email_verified, verify_code_hash FROM users WHERE id = ?', u.id);
-  assert.deepEqual([done.email_verified, done.verify_code_hash], [1, null]);
+  assert.equal((await db.get('SELECT email_verified FROM users WHERE id = ?', u.id)).email_verified, 1);
+  r = await c.get(link2);
+  assert.equal(r.location, '/verify-pending', 'link is single-use');
   return u.id;
 }
 

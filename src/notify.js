@@ -10,16 +10,17 @@ const url = (p) => `${config.appUrl}${p}`;
 const orgOf = async (id) => await db.get('SELECT * FROM orgs WHERE id = ?', id);
 
 // ---------------------------------------------------------------- account & workspace
-const verification = async (user) => await send({
-  to: user.email, category: 'account', subject: 'Verify your ARCHFLOW email address',
-  title: `Welcome to ARCHFLOW, ${user.name}`, intro: 'Please confirm your email address to finish creating your account.',
-  cta: { label: 'Verify email', url: url(`/verify/${user.verify_token}`) },
-});
-const verificationCode = async (user, code, minutes) => await send({
-  to: user.email, category: 'account', subject: `${code} is your ARCHFLOW verification code`,
-  title: `Hi ${user.name}, verify your email`, intro: `Enter this code on the ARCHFLOW verification page. It expires in ${minutes} minutes.`,
-  code, footer: "If you didn't create an ARCHFLOW account, you can ignore this email. Never share this code with anyone.",
-});
+const verification = async (user, hours = 24) => {
+  const link = url(`/verify/${user.verify_token}`);
+  return await send({
+    to: user.email, category: 'account', subject: 'Verify your email for ARCHFLOW',
+    title: `Welcome to ARCHFLOW, ${user.name}`,
+    intro: `Click the button below to verify your email address and activate your account. The link works for ${hours} hours.`,
+    cta: { label: 'Verify my email', url: link },
+    body: `<p style="font-size:12px;color:#5b6b82;line-height:1.5;margin:0">If the button doesn't work, copy this link into your browser:<br><a href="${link}" style="color:#0f8a5f;word-break:break-all">${link}</a></p>`,
+    footer: "If you didn't create an ARCHFLOW account, you can ignore this email.",
+  });
+};
 const passwordReset = async (user, tok) => await send({
   to: user.email, category: 'account', subject: 'Reset your ARCHFLOW password',
   title: 'Password reset requested', intro: 'Use the link below within 1 hour to choose a new password. If you did not request this, ignore this email.',
@@ -270,7 +271,7 @@ const siteVisitScheduled = async (visit, project, reminder) => {
 };
 
 module.exports = {
-  verification, verificationCode, passwordReset, workspaceCreated, invite, roleChanged, subscriptionActivated, paymentFailed, billingReceipt,
+  verification, passwordReset, workspaceCreated, invite, roleChanged, subscriptionActivated, paymentFailed, billingReceipt,
   trialReminder, renewalReminder, usageLimitReached, projectCreated, phaseCompleted, projectClosed, taskAssigned, taskUpdated,
   taskDueReminder, approvalRequested, approvalDecision, approvalFinal, approvalPendingReminder, documentVersion,
   invoiceIssued, invoiceReminder, paymentReceived, expenditureSubmitted, expenditureDecided, budgetAlert, reorderAlert, siteVisitScheduled,

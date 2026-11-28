@@ -217,4 +217,3 @@ tr.task-done td a{color:var(--muted);text-decoration:line-through}
 .site-hero-actions{display:flex;gap:8px}.photo-btn{cursor:pointer}.photo-btn .ico{width:15px;height:15px}
 .photo-pick{display:flex;align-items:center;gap:12px}.photo-pick img{width:96px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
 .site-hero-actions{align-items:center}.site-hero-actions form{display:flex;margin:0}.site-hero-actions .btn{margin:0;height:32px}
-.otp-input{font:700 28px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:12px;text-align:center;padding:14px 10px}

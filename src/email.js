@@ -32,7 +32,7 @@ function layout({ title, intro, rows = [], body = '', cta, footer, code }) {
 <div style="background:#0b1a33;color:#fff;padding:16px 24px;border-radius:8px 8px 0 0;font-weight:700;letter-spacing:.08em">ARCHFLOW</div>
 <div style="background:#fff;padding:24px;border-radius:0 0 8px 8px">
 <h2 style="margin:0 0 12px;font-size:20px">${esc(title)}</h2>
-${intro ? `<p style="line-height:1.55">${esc(intro)}</p>` : ''}${code ? `<p style="margin:22px 0;text-align:center"><span style="display:inline-block;font:700 34px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:10px;padding:16px 22px 16px 32px;background:#e8f6f0;color:#0b6e4b;border-radius:10px">${esc(code)}</span></p>` : ''}${rowHtml}${body}${ctaHtml}
+${intro ? `<p style="line-height:1.55">${esc(intro)}</p>` : ''}${code ? `<p style="margin:22px 0;text-align:center"><span style="display:inline-block;font:700 34px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:10px;padding:16px 22px 16px 32px;background:#e8f6f0;color:#0b6e4b;border-radius:10px">${esc(code)}</span></p>` : ''}${rowHtml}${ctaHtml}${body}
 <p style="color:#8090a8;font-size:12px;margin-top:28px">${esc(footer || 'You are receiving this email because of activity in your ARCHFLOW workspace. Email is the only channel ARCHFLOW uses for notifications and reminders.')}</p>
 </div></div></body></html>`;
 }
