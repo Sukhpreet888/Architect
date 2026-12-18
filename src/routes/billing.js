@@ -40,7 +40,7 @@ router.post('/billing/contact', async (req, res) => {
 // ---- pay by UPI after the trial: scan QR, pay, upload screenshot -> super admin approves -> plan starts
 router.post('/billing/upi-payment', single('screenshot', PROOF_EXT, { quota: false }), async (req, res) => {
   const planKey = String(req.body.plan || '');
-  const back = `/billing/checkout?plan=${encodeURIComponent(planKey)}`;
+  const back = `/billing/checkout?plan=${encodeURIComponent(planKey)}${B.trialActive(req.org) ? '&pay=1' : ''}`;
   const fail = (m) => { if (req.file) storage.remove(req.file.filename); req.flash('error', m); return res.redirect(back); };
   if (req.uploadError) return fail(req.uploadError);
   const usage = await S.orgUsage(req.org.id);

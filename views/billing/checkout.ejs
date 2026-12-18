@@ -1,8 +1,11 @@
 <%- include('../partials/head') %>
-<% const showUpi = !(sub.onTrial && !sub.expired && sub.trialDaysLeft >= 0) && plan.price; %>
+<% const trialNow = sub.onTrial && !sub.expired && sub.trialDaysLeft >= 0; %>
+<% const payingNow = trialNow && (query.pay === '1' || (upiLast && upiLast.status === 'pending')); %>
+<% const showUpi = plan.price && (!trialNow || payingNow); %>
 <% if (showUpi) { const pending = upiLast && upiLast.status === 'pending'; %>
 <div class="card upi-card" id="pay-upi">
-  <h2>Pay by UPI</h2>
+  <h2><%= trialNow ? 'End trial & pay now' : 'Pay by UPI' %></h2>
+  <% if (trialNow && !pending) { %><p class="muted">Your free trial has <%= sub.trialDaysLeft %> day<%= sub.trialDaysLeft === 1 ? '' : 's' %> left. Pay now to end it early: as soon as your payment is approved, the trial ends and your paid <b><%= plan.name %></b> plan starts for 30 days.</p><% } %>
   <% if (pending) { %>
     <div class="flash success">Your payment of <b><%= inr(upiLast.amount) %></b> for the <b><%= C.PLANS[upiLast.plan] ? C.PLANS[upiLast.plan].name : upiLast.plan %></b> plan was submitted on <%= fmtDate(upiLast.created_at.slice(0, 10)) %> and is <b>waiting for approval</b>. Your plan starts as soon as it is approved, and we will email you.</div>
     <p class="muted small">UPI reference: <%= upiLast.reference || '—' %> · <a href="/billing/upi-payment/<%= upiLast.id %>/screenshot" target="_blank" rel="noopener">View your screenshot</a></p>
@@ -39,7 +42,7 @@
   <% const inTrial = sub.onTrial && !sub.expired && sub.trialDaysLeft >= 0; %>
   <% if (inTrial) { %>
   <h2>Choose the <%= plan.name %> plan</h2>
-  <div class="flash success">You're on your free trial (<%= sub.trialDaysLeft %> day<%= sub.trialDaysLeft === 1 ? '' : 's' %> left). <b>Nothing to pay now</b> — when the trial ends on <%= fmtDate(org.trial_ends_at) %> you pay by UPI (scan the QR code and upload the payment screenshot).</div>
+  <div class="flash success">You're on your free trial (<%= sub.trialDaysLeft %> day<%= sub.trialDaysLeft === 1 ? '' : 's' %> left). <b>Nothing to pay now</b> — when the trial ends on <%= fmtDate(org.trial_ends_at) %> you pay by UPI (scan the QR code and upload the payment screenshot).<% if (plan.price && !payingNow) { %> Want to start the paid plan straight away? Choose <b>End trial &amp; pay now</b>.<% } %></div>
   <form method="post" action="/billing/checkout">
     <input type="hidden" name="plan" value="<%= plan.key %>"><input type="hidden" name="onboarding" value="<%= onboarding ? 1 : 0 %>">
     <% if (plan.key === 'enterprise') { %>
@@ -48,7 +51,9 @@
       <div><label>Storage (GB)</label><input type="number" name="custom_storage_gb" min="1" value="500"></div></div>
       <p class="muted small">Enterprise pricing is agreed with sales; limits apply immediately.</p>
     <% } %>
-    <p><button class="btn">Continue with <%= plan.name %></button> <a class="btn grey" href="<%= onboarding ? '/onboarding/plan' : '/billing/plans' %>">Choose another plan</a></p>
+    <p><button class="btn">Continue with <%= plan.name %></button>
+      <% if (plan.price && !payingNow) { %><a class="btn grey" href="/billing/checkout?plan=<%= plan.key %>&pay=1#pay-upi">End trial &amp; pay now</a><% } %>
+      <a class="btn grey" href="<%= onboarding ? '/onboarding/plan' : '/billing/plans' %>">Choose another plan</a></p>
   </form>
   <% } else if (plan.price) { %>
   <h2>Activate the <%= plan.name %> plan</h2>
@@ -66,7 +71,7 @@
   <tr><td>Price</td><td class="right"><%= plan.price ? inr(plan.price) + '/month' : 'Custom' %></td></tr>
   <tr><td>Users in use</td><td class="right"><%= usage.users %><%= plan.users ? ' / ' + plan.users : '' %></td></tr>
   <tr><td>Active projects</td><td class="right"><%= usage.projects %><%= plan.projects ? ' / ' + plan.projects : '' %></td></tr>
-  <tr><td>Payment</td><td class="right">UPI · <%= sub.onTrial && !sub.expired ? 'due ' + fmtDate(org.trial_ends_at) + ' (end of trial)' : 'monthly' %></td></tr></table>
+  <tr><td>Payment</td><td class="right">UPI · <%= payingNow ? 'now — ends the free trial' : sub.onTrial && !sub.expired ? 'due ' + fmtDate(org.trial_ends_at) + ' (end of trial)' : 'monthly' %></td></tr></table>
 </div>
 </div>
 <%- include('../partials/foot') %>

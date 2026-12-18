@@ -92,7 +92,7 @@ const upiDecision = async (org, payment) => {
     intro: approved ? `Thank you. Your ${plan.name} plan is active until ${fmtDate(org.next_billing_date)}.`
       : `We could not confirm your payment.${payment.note ? ` Reason: ${payment.note.replace(/[.!?]*$/, '.')}` : ''} Please check the details and upload the screenshot again.`,
     rows: [['Plan', plan.name], ['Amount', inr(payment.amount)], ['UPI reference', payment.reference || '—']],
-    cta: approved ? { label: 'Open your dashboard', url: url('/dashboard') } : { label: 'Upload again', url: url(`/billing/checkout?plan=${payment.plan}`) },
+    cta: approved ? { label: 'Open your dashboard', url: url('/dashboard') } : { label: 'Upload again', url: url(`/billing/checkout?plan=${payment.plan}&pay=1`) },
   });
 };
 const trialReminder = async (org, daysLeft) => {
