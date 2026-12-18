@@ -1,0 +1,20 @@
+<%- include('../partials/head') %>
+<div class="head"><div><h1>Users & architects</h1><p class="muted">Everyone with an ARCHFLOW account, and the organisations and roles they belong to.</p></div></div>
+<form method="get" action="/superadmin/users" class="row" style="align-items:flex-end;margin-bottom:12px">
+  <div><label>Search</label><input name="q" value="<%= q %>" placeholder="Name, email or organisation"></div>
+  <div style="max-width:220px"><label>Role</label><select name="role"><option value="">All roles</option>
+    <% Object.entries(ROLES).forEach(([k, l]) => { %><option value="<%= k %>" <%= role === k ? 'selected' : '' %>><%= l %></option><% }) %></select></div>
+  <div style="flex:0"><button class="btn">Filter</button></div>
+</form>
+<div class="card"><div class="tablewrap"><table>
+  <tr><th>Name</th><th>Email</th><th>Organisations & roles</th><th>Joined</th><th></th></tr>
+  <% rows.forEach(u => { %><tr>
+    <td><b><%= u.name %></b><% if (u.superAdmin) { %> <span class="badge b-blue">Super admin</span><% } %></td>
+    <td><%= u.email %><div><%- u.email_verified ? badge('active', 'Verified') : badge('pending', 'Not verified') %></div></td>
+    <td><% u.memberships.forEach(m => { %><div><a href="/superadmin/orgs/<%= m.org_id %>"><%= m.org_name %></a> · <%= ROLES[m.role] || m.role %><%= m.active ? '' : ' (access removed)' %></div><% }) %><%= u.memberships.length ? '' : '—' %></td>
+    <td class="nowrap"><%= fmtDate(u.created_at.slice(0, 10)) %></td>
+    <td><% if (!u.email_verified) { %><form method="post" action="/superadmin/users/<%= u.id %>/verify"><button class="btn sm grey">Mark verified</button></form><% } %></td>
+  </tr><% }) %>
+  <% if (!rows.length) { %><tr><td colspan="5" class="empty">No users match.</td></tr><% } %>
+</table></div></div>
+<%- include('../partials/foot') %>

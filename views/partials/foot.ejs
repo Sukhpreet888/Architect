@@ -1,4 +1,4 @@
-<% if (org && user && user.email_verified) { %>
+<% if ((isSuperAdmin || org) && user && user.email_verified) { %>
     </div>
   </div>
 </div>

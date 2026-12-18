@@ -4,10 +4,12 @@ const db = require('../db');
 const N = require('../notify');
 const B = require('../billing');
 const S = require('../services');
-const { PLANS, config } = require('../config');
+const { PLANS, config, isSuperAdmin } = require('../config');
 const { requireAuth, requireOrg, perm } = require('../mw');
 const { addDays, today, int, fmtDate, inr } = require('../util');
 
+// the platform super admin manages all organisations and never creates or joins one
+router.use('/onboarding', (req, res, next) => (req.user && isSuperAdmin(req.user) ? res.redirect('/superadmin') : next()));
 router.get('/onboarding/workspace', requireAuth, (req, res) => {
   res.render('onboarding/workspace', { title: 'Create your workspace', form: { billing_email: req.user.email } });
 });

@@ -1,0 +1,24 @@
+<%- include('../partials/head') %>
+<div class="head"><div><h1>Organisations</h1><p class="muted">Every workspace on ARCHFLOW. Open one to manage its plan, trial and members.</p></div></div>
+<form method="get" action="/superadmin/orgs" class="row" style="align-items:flex-end;margin-bottom:12px">
+  <div><label>Search</label><input name="q" value="<%= q %>" placeholder="Organisation or admin email"></div>
+  <div style="max-width:220px"><label>Status</label><select name="status">
+    <option value="">All</option>
+    <% [['trial', 'On trial'], ['due', 'Payment due / trial ended'], ['active', 'Active'], ['cancelled', 'Suspended / cancelled']].forEach(([k, l]) => { %><option value="<%= k %>" <%= status === k ? 'selected' : '' %>><%= l %></option><% }) %>
+  </select></div>
+  <div style="flex:0"><button class="btn">Filter</button></div>
+</form>
+<div class="card"><div class="tablewrap"><table>
+  <tr><th>Organisation</th><th>Admin</th><th>Plan</th><th>Status</th><th>Trial ends / next billing</th><th class="right">Users</th><th class="right">Active projects</th><th>Created</th></tr>
+  <% orgs.forEach(o => { %><tr>
+    <td><a href="/superadmin/orgs/<%= o.id %>"><b><%= o.name %></b></a></td>
+    <td><% o.admins.forEach(a => { %><div><%= a.name %></div><div class="muted small"><%= a.email %></div><% }) %><%= o.admins.length ? '' : '—' %></td>
+    <td><%= o.plan ? C.PLANS[o.plan].name : '—' %></td>
+    <td><%- badge(o.state === 'trial_ended' ? 'overdue' : o.state, STATUS_LABEL[o.state]) %></td>
+    <td class="nowrap"><%= o.plan_status === 'trial' ? fmtDate(o.trial_ends_at) : fmtDate(o.next_billing_date) %></td>
+    <td class="right"><%= o.users %> / <%= o.limits.users %></td><td class="right"><%= o.projects %> / <%= o.limits.projects %></td>
+    <td class="nowrap"><%= fmtDate(o.created_at.slice(0, 10)) %></td>
+  </tr><% }) %>
+  <% if (!orgs.length) { %><tr><td colspan="8" class="empty">No organisations match.</td></tr><% } %>
+</table></div></div>
+<%- include('../partials/foot') %>

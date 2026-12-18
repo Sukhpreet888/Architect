@@ -92,6 +92,7 @@ app.use(async (req, res, next) => {
   if (!user) { req.session = null; return next(); }
   req.user = user; res.locals.user = user;
   res.locals.isSuperAdmin = C.isSuperAdmin(user);
+  if (res.locals.isSuperAdmin) return next(); // the platform super admin works outside every workspace and plan
   let m = req.session.orgId && await db.get('SELECT * FROM memberships WHERE user_id = ? AND org_id = ? AND active = 1', uid, req.session.orgId);
   if (!m) m = await db.get('SELECT * FROM memberships WHERE user_id = ? AND active = 1 ORDER BY id LIMIT 1', uid);
   if (m) {

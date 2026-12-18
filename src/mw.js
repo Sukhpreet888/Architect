@@ -1,6 +1,7 @@
 'use strict';
 const db = require('./db');
 const S = require('./services');
+const { isSuperAdmin } = require('./config');
 
 const httpError = (status, message) => Object.assign(new Error(message), { status });
 
@@ -13,6 +14,7 @@ function requireAuth(req, res, next) {
 /** Signed in + verified + member of a workspace + plan chosen (admins) + read-only if subscription lapsed. */
 function requireOrg(req, res, next) {
   requireAuth(req, res, () => {
+    if (isSuperAdmin(req.user)) return res.redirect('/superadmin'); // super admin has no workspace or plan
     if (!req.org) return res.redirect('/onboarding/workspace');
     const p = req.originalUrl.split('?')[0];
     // Trial over or payment due: the admin is sent to the UPI payment page before continuing.

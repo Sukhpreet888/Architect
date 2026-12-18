@@ -1,0 +1,35 @@
+<%- include('../partials/head') %>
+<div class="head"><div><h1>Platform overview</h1><p class="muted">All ARCHFLOW organisations, users and subscription payments.</p></div></div>
+<div class="grid g4">
+  <a class="kpi" href="/superadmin/orgs"><div class="l">Organisations</div><div class="v"><%= counts.total %></div><div class="muted small"><%= counts.active %> active · <%= counts.trial %> on trial</div></a>
+  <a class="kpi <%= counts.due ? 'red' : '' %>" href="/superadmin/orgs?status=due"><div class="l">Payment due / trial ended</div><div class="v"><%= counts.due %></div><div class="muted small"><%= counts.cancelled %> suspended / cancelled</div></a>
+  <a class="kpi <%= pending.length ? 'amber' : '' %>" href="/superadmin/payments"><div class="l">UPI payments to approve</div><div class="v"><%= pending.length %></div><div class="muted small">approved so far: <%= inr(revenue) %></div></a>
+  <a class="kpi" href="/superadmin/users"><div class="l">Users & architects</div><div class="v"><%= users %></div><div class="muted small">across all organisations</div></a>
+</div>
+<div class="grid g2" style="margin-top:16px">
+  <div class="card">
+    <h2>Payments waiting for approval</h2>
+    <% if (!pending.length) { %><p class="muted">Nothing to approve.</p><% } else { %>
+    <table><tr><th>Submitted</th><th>Organisation</th><th>Plan</th><th class="right">Amount</th></tr>
+    <% pending.forEach(p => { %><tr><td><%= fmtDate(p.created_at.slice(0, 10)) %></td><td><a href="/superadmin/orgs/<%= p.org_id %>"><%= p.org_name %></a></td><td><%= C.PLANS[p.plan] ? C.PLANS[p.plan].name : p.plan %></td><td class="right"><%= inr(p.amount) %></td></tr><% }) %>
+    </table>
+    <p><a class="btn sm" href="/superadmin/payments">Review payments</a></p><% } %>
+  </div>
+  <div class="card">
+    <h2>Needs attention</h2>
+    <% if (!attention.length) { %><p class="muted">No organisation needs attention.</p><% } else { %>
+    <table><tr><th>Organisation</th><th>Status</th><th>Date</th></tr>
+    <% attention.forEach(o => { %><tr><td><a href="/superadmin/orgs/<%= o.id %>"><%= o.name %></a></td><td><%- badge(o.state === 'trial_ended' ? 'overdue' : o.state, STATUS_LABEL[o.state]) %></td>
+      <td><%= o.state === 'trial' ? 'Trial ends ' + fmtDate(o.trial_ends_at) : o.state === 'trial_ended' ? 'Trial ended ' + fmtDate(o.trial_ends_at) : 'Due ' + fmtDate(o.next_billing_date) %></td></tr><% }) %>
+    </table><% } %>
+  </div>
+</div>
+<div class="card" style="margin-top:16px">
+  <h2>Newest organisations</h2>
+  <div class="tablewrap"><table><tr><th>Organisation</th><th>Admin</th><th>Plan</th><th>Status</th><th class="right">Users</th><th class="right">Projects</th><th>Created</th></tr>
+  <% orgs.slice(0, 8).forEach(o => { %><tr><td><a href="/superadmin/orgs/<%= o.id %>"><b><%= o.name %></b></a></td><td><%= o.admins.map(a => a.name).join(', ') || '—' %></td>
+    <td><%= o.plan ? C.PLANS[o.plan].name : '—' %></td><td><%- badge(o.state === 'trial_ended' ? 'overdue' : o.state, STATUS_LABEL[o.state]) %></td>
+    <td class="right"><%= o.users %></td><td class="right"><%= o.projects %></td><td class="nowrap"><%= fmtDate(o.created_at.slice(0, 10)) %></td></tr><% }) %>
+  <% if (!orgs.length) { %><tr><td colspan="7" class="empty">No organisations yet.</td></tr><% } %></table></div>
+</div>
+<%- include('../partials/foot') %>
