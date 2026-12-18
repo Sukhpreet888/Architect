@@ -1,0 +1,78 @@
+<%- include('../partials/head') %>
+<div class="head"><div><h1><%= o.name %></h1><p class="muted">Created <%= fmtDate(o.created_at.slice(0, 10)) %> · billing email <%= o.billing_email || '—' %></p></div>
+<a class="btn grey" href="/superadmin/orgs">All organisations</a></div>
+<div class="grid g4">
+  <div class="kpi"><div class="l">Plan</div><div class="v"><%= o.plan ? PLANS[o.plan].name : 'None' %></div><div><%- badge(state === 'trial_ended' ? 'overdue' : state, STATUS_LABEL[state]) %></div></div>
+  <div class="kpi"><div class="l"><%= o.plan_status === 'trial' ? 'Trial ends' : 'Next billing' %></div><div class="v" style="font-size:20px"><%= fmtDate(o.plan_status === 'trial' ? o.trial_ends_at : o.next_billing_date) %></div><div class="muted small">monthly: <%= inr(monthly) %></div></div>
+  <div class="kpi"><div class="l">Users</div><div class="v"><%= usage.users %> / <%= limits.users %></div></div>
+  <div class="kpi"><div class="l">Active projects</div><div class="v"><%= usage.projects %> / <%= limits.projects %></div><div class="muted small">storage <%= fmtBytes(usage.storageBytes) %> of <%= (limits.storageMb / 1024).toFixed(0) %> GB</div></div>
+</div>
+<div class="grid g3" style="margin-top:16px">
+  <div class="card">
+    <h2>Activate a plan</h2>
+    <p class="muted small">For offline payments, Enterprise deals or goodwill. The workspace becomes active immediately and its admins are emailed.</p>
+    <form method="post" action="/superadmin/orgs/<%= o.id %>/activate">
+      <div class="row"><div><label>Plan</label><select name="plan"><% Object.values(PLANS).forEach(p => { %><option value="<%= p.key %>" <%= o.plan === p.key ? 'selected' : '' %>><%= p.name %><%= p.price ? ' — ' + inr(p.price) + '/month' : ' — custom' %></option><% }) %></select></div>
+      <div style="max-width:110px"><label>Months</label><input type="number" name="months" min="1" max="24" value="1"></div></div>
+      <details><summary class="small">Enterprise limits</summary>
+        <div class="row"><div><label>Users</label><input type="number" name="custom_users" min="1" value="<%= o.custom_users || 50 %>"></div>
+        <div><label>Projects</label><input type="number" name="custom_projects" min="1" value="<%= o.custom_projects || 200 %>"></div>
+        <div><label>Storage (GB)</label><input type="number" name="custom_storage_gb" min="1" value="<%= o.custom_storage_mb ? Math.round(o.custom_storage_mb / 1024) : 500 %>"></div></div>
+      </details>
+      <p><button class="btn">Activate plan</button></p>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Free trial</h2>
+    <% if (o.plan_status === 'active') { %><p class="muted">The plan is active, so there is no trial to extend.</p>
+    <% } else { %>
+    <p class="muted small"><%= o.plan_status === 'trial' ? (osub.trialDaysLeft >= 0 ? 'Trial ends ' + fmtDate(o.trial_ends_at) + ' (' + osub.trialDaysLeft + ' days left).' : 'Trial ended ' + fmtDate(o.trial_ends_at) + '.') : 'Not on trial.' %> Extending re-opens the workspace until the new date.</p>
+    <form method="post" action="/superadmin/orgs/<%= o.id %>/trial" class="row" style="align-items:flex-end">
+      <div style="max-width:120px"><label>Extra days</label><input type="number" name="days" min="1" max="90" value="7"></div>
+      <div style="flex:0"><button class="btn grey">Extend trial</button></div>
+    </form><% } %>
+  </div>
+  <div class="card">
+    <h2>Suspend</h2>
+    <% if (o.plan_status === 'cancelled') { %><p class="muted">This workspace is suspended / cancelled. Activate a plan to re-open it.</p>
+    <% } else { %>
+    <p class="muted small">The workspace becomes read-only for all its members until a plan is activated or a payment is approved.</p>
+    <form method="post" action="/superadmin/orgs/<%= o.id %>/suspend" data-confirm="Suspend <%= o.name %>? Its workspace becomes read-only."><button class="btn red">Suspend workspace</button></form><% } %>
+  </div>
+</div>
+<div class="card" style="margin-top:16px">
+  <h2>Members</h2>
+  <div class="tablewrap"><table><tr><th>Name</th><th>Email</th><th>Role</th><th>Access</th><th></th></tr>
+  <% members.forEach(m => { %><tr>
+    <td><b><%= m.name %></b></td><td><%= m.email %><% if (!m.email_verified) { %> <span class="muted small">(not verified)</span><% } %></td>
+    <td colspan="3">
+      <form method="post" action="/superadmin/orgs/<%= o.id %>/members/<%= m.id %>" class="row" style="align-items:center;gap:8px">
+        <select name="role" style="max-width:180px"><% Object.entries(ROLES).forEach(([k, l]) => { %><option value="<%= k %>" <%= m.role === k ? 'selected' : '' %>><%= l %></option><% }) %></select>
+        <select name="active" style="max-width:150px"><option value="1" <%= m.active ? 'selected' : '' %>>Has access</option><option value="0" <%= m.active ? '' : 'selected' %>>Access removed</option></select>
+        <div style="flex:0"><button class="btn sm grey">Save</button></div>
+      </form>
+    </td></tr><% }) %>
+  <% if (!members.length) { %><tr><td colspan="5" class="empty">No members.</td></tr><% } %></table></div>
+</div>
+<div class="grid g2" style="margin-top:16px">
+  <div class="card">
+    <h2>Projects (<%= projects.length %>)</h2>
+    <div class="tablewrap"><table><tr><th>Code</th><th>Project</th><th>Client</th><th>Status</th></tr>
+    <% projects.forEach(p => { %><tr><td class="nowrap"><%= p.code %></td><td><%= p.name %><div class="muted small"><%= p.type %></div></td><td><%= p.client_name || '—' %></td><td><%- badge(p.status) %></td></tr><% }) %>
+    <% if (!projects.length) { %><tr><td colspan="4" class="empty">No projects yet.</td></tr><% } %></table></div>
+  </div>
+  <div class="card">
+    <h2>UPI payments</h2>
+    <div class="tablewrap"><table><tr><th>Date</th><th>Plan</th><th class="right">Amount</th><th>Status</th><th></th></tr>
+    <% payments.forEach(p => { %><tr><td class="nowrap"><%= fmtDate(p.created_at.slice(0, 10)) %></td><td><%= PLANS[p.plan] ? PLANS[p.plan].name : p.plan %></td><td class="right"><%= inr(p.amount) %></td><td><%- badge(p.status) %></td>
+      <td><a href="/superadmin/payments/<%= p.id %>/screenshot" target="_blank" rel="noopener">Screenshot</a><% if (p.status === 'pending') { %> · <a href="/superadmin/payments">Review</a><% } %></td></tr><% }) %>
+    <% if (!payments.length) { %><tr><td colspan="5" class="empty">No payments yet.</td></tr><% } %></table></div>
+  </div>
+</div>
+<div class="card" style="margin-top:16px">
+  <h2>Billing history</h2>
+  <div class="tablewrap"><table><tr><th>Date</th><th>Description</th><th class="right">Amount</th><th>Status</th></tr>
+  <% history.forEach(h => { %><tr><td class="nowrap"><%= fmtDate(h.created_at) %></td><td><%= h.description %></td><td class="right"><%= inr(h.amount) %></td><td><%- badge(h.status) %></td></tr><% }) %>
+  <% if (!history.length) { %><tr><td colspan="4" class="empty">No billing activity yet.</td></tr><% } %></table></div>
+</div>
+<%- include('../partials/foot') %>

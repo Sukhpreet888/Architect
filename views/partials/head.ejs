@@ -7,7 +7,43 @@
 <script>try { if (localStorage.getItem('af-side') === 'collapsed') document.documentElement.classList.add('side-collapsed'); } catch (e) {}</script>
 </head>
 <body>
-<% if (org && user && user.email_verified) {
+<% if (isSuperAdmin && user) {
+  const saOn = (href) => (href === '/superadmin' ? path === href : path.startsWith(href));
+  const saNav = (href, ic, label) => `<a href="${href}" class="${saOn(href) ? 'on' : ''}" title="${label}">${icon(ic)}<span>${label}</span></a>`;
+  const saInitials = user.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+  const saSection = [['/superadmin/orgs', 'Organisations'], ['/superadmin/users', 'Users & architects'], ['/superadmin/payments', 'UPI payments']].find(([p]) => saOn(p)); %>
+<div class="app">
+  <aside class="side">
+    <a class="brand" href="/superadmin"><%- logo() %><span class="brand-text">archflow<small>Platform admin</small></span></a>
+    <nav>
+      <%- saNav('/superadmin', 'dashboard', 'Overview') %>
+      <div class="sec">Manage</div>
+      <%- saNav('/superadmin/orgs', 'team', 'Organisations') %>
+      <%- saNav('/superadmin/users', 'projects', 'Users & architects') %>
+      <%- saNav('/superadmin/payments', 'billing', 'UPI payments') %>
+    </nav>
+    <div class="me">
+      <span class="avatar"><%= saInitials %></span>
+      <div class="me-text"><b><%= user.name %></b><span>Super admin</span></div>
+      <button type="button" class="collapse-btn" title="Collapse / expand menu" aria-label="Collapse or expand the menu"
+        onclick="const c = document.documentElement.classList.toggle('side-collapsed'); try { localStorage.setItem('af-side', c ? 'collapsed' : 'open'); } catch (e) {}"><%- icon('chevron') %></button>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <div class="crumbs"><a href="/superadmin">Platform</a><% if (saSection && saSection[1] !== title) { %> › <a href="<%= saSection[0] %>"><%= saSection[1] %></a><% } %> › <b><%= title %></b></div>
+      <details class="usermenu">
+        <summary><span class="avatar"><%= saInitials %></span><span class="um-name"><%= user.name %></span> <%- icon('down') %></summary>
+        <div class="menu">
+          <div class="who"><b><%= user.name %></b><div class="muted small"><%= user.email %></div><div class="muted small">Super admin · all organisations</div></div>
+          <a href="/superadmin/payments"><%- icon('billing') %> Approve UPI payments</a>
+          <a href="/account/password"><%- icon('settings') %> Change password</a>
+          <form method="post" action="/logout"><button><%- icon('logout') %> Sign out</button></form>
+        </div>
+      </details>
+    </header>
+    <div class="content">
+<% } else if (org && user && user.email_verified) {
   const isOn = (href) => path === href || (href !== '/dashboard' && path.startsWith(href));
   const nav = (href, ic, label, show = true) => show ? `<a href="${href}" class="${isOn(href) ? 'on' : ''}" title="${label}">${icon(ic)}<span>${label}</span></a>` : '';
   const initials = user.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
@@ -51,7 +87,6 @@
           <% } %>
           <a href="/org/team"><%- icon('team') %> Team & roles</a>
           <% if (can('billing')) { %><a href="/billing"><%- icon('billing') %> Billing & subscription</a><% } %>
-          <% if (isSuperAdmin) { %><a href="/superadmin/payments"><%- icon('billing') %> Approve UPI payments</a><% } %>
           <a href="/account/password"><%- icon('settings') %> Change password</a>
           <form method="post" action="/logout"><button><%- icon('logout') %> Sign out</button></form>
         </div>

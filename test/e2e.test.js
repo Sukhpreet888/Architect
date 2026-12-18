@@ -710,6 +710,72 @@ test('ARCHFLOW full flow', async (t) => {
     assert.equal((await fresh.get('/superadmin/payments')).status, 200);
   });
 
+  await t.test('super admin console: outside every plan, manages all organisations and users', async () => {
+    // never inside a workspace or plan
+    let r = await owner.get('/dashboard');
+    assert.equal(r.location, '/superadmin');
+    assert.equal((await owner.get('/onboarding/workspace')).location, '/superadmin');
+    const before = (await db.get('SELECT COUNT(*) c FROM orgs')).c;
+    await owner.post('/onboarding/workspace', { name: 'Should not exist', currency: 'INR', area_unit: 'sqft' });
+    assert.equal((await db.get('SELECT COUNT(*) c FROM orgs')).c, before, 'super admin cannot create a workspace');
+    assert.equal((await owner.get('/billing')).location, '/superadmin');
+    r = await owner.get('/superadmin');
+    assert.equal(r.status, 200);
+    assert.match(r.text, /Platform overview/);
+    assert.match(r.text, /Platform admin/);
+    assert.doesNotMatch(r.text, /Free trial:/, 'no trial banner for the super admin');
+    // only the super admin can open the console
+    for (const c of [admin, pm, client()]) {
+      const x = await c.get('/superadmin/orgs');
+      assert.ok(x.status === 404 || String(x.location || '').startsWith('/login'));
+    }
+    // organisations
+    r = await owner.get('/superadmin/orgs');
+    assert.match(r.text, /Ravi Designs/);
+    assert.match(r.text, /Early Studio/);
+    r = await owner.get('/superadmin/orgs?status=active&q=early');
+    assert.match(r.text, /Early Studio/);
+    assert.doesNotMatch(r.text, /Ravi Designs/);
+    const ravi = await db.get("SELECT * FROM orgs WHERE name = 'Ravi Designs'");
+    r = await owner.get(`/superadmin/orgs/${ravi.id}`);
+    assert.equal(r.status, 200);
+    assert.match(r.text, /ravi@upi\.test/);
+    // extend the trial of a lapsed workspace
+    await owner.post(`/superadmin/orgs/${ravi.id}/trial`, { days: '7' });
+    let o = await db.get('SELECT * FROM orgs WHERE id = ?', ravi.id);
+    assert.deepEqual([o.plan_status, o.trial_ends_at], ['trial', U.addDays(ravi.trial_ends_at > U.today() ? ravi.trial_ends_at : U.today(), 7)]);
+    // activate a plan for 2 months (e.g. paid offline) -> admins emailed
+    let b = await lastId();
+    await owner.post(`/superadmin/orgs/${ravi.id}/activate`, { plan: 'studio', months: '2' });
+    o = await db.get('SELECT * FROM orgs WHERE id = ?', ravi.id);
+    assert.deepEqual([o.plan, o.plan_status, o.next_billing_date], ['studio', 'active', U.addDays(U.today(), 60)]);
+    assert.ok((await emails("id > ? AND to_email = 'ravi@upi.test' AND subject LIKE 'Subscription activated%'", b)).length);
+    await owner.post(`/superadmin/orgs/${ravi.id}/trial`, { days: '7' });
+    assert.equal((await db.get('SELECT plan_status FROM orgs WHERE id = ?', ravi.id)).plan_status, 'active', 'no trial on an active plan');
+    // suspend -> read-only for its members
+    await owner.post(`/superadmin/orgs/${ravi.id}/suspend`, {});
+    assert.equal((await db.get('SELECT plan_status FROM orgs WHERE id = ?', ravi.id)).plan_status, 'cancelled');
+    // members: cannot remove the only admin; can change roles / remove access
+    const bossM = await db.get("SELECT m.* FROM memberships m JOIN users u ON u.id = m.user_id WHERE u.email = 'ravi@upi.test'");
+    r = await owner.post(`/superadmin/orgs/${ravi.id}/members/${bossM.id}`, { role: 'architect', active: '1' });
+    assert.equal((await db.get('SELECT role FROM memberships WHERE id = ?', bossM.id)).role, 'admin', 'last admin kept');
+    const pmM = await db.get("SELECT m.* FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.org_id = ? AND m.role = 'pm'", S.orgId);
+    await owner.post(`/superadmin/orgs/${S.orgId}/members/${pmM.id}`, { role: 'architect', active: '0' });
+    assert.deepEqual(Object.values(await db.get('SELECT role, active FROM memberships WHERE id = ?', pmM.id)), ['architect', 0]);
+    await owner.post(`/superadmin/orgs/${S.orgId}/members/${pmM.id}`, { role: 'pm', active: '1' });
+    assert.deepEqual(Object.values(await db.get('SELECT role, active FROM memberships WHERE id = ?', pmM.id)), ['pm', 1]);
+    // users & architects
+    r = await owner.get('/superadmin/users?role=architect');
+    assert.equal(r.status, 200);
+    assert.doesNotMatch(r.text, /ravi@upi\.test/);
+    r = await owner.get('/superadmin/users?q=ravi');
+    assert.match(r.text, /ravi@upi\.test/);
+    await client().post('/register', { name: 'Not Verified', email: 'unverified@x.test', password: 'password123' });
+    const nv = await db.get("SELECT id FROM users WHERE email = 'unverified@x.test'");
+    await owner.post(`/superadmin/users/${nv.id}/verify`, {});
+    assert.equal((await db.get('SELECT email_verified FROM users WHERE id = ?', nv.id)).email_verified, 1);
+  });
+
   await t.test('every notification is an email', async () => {
     const total = (await db.get('SELECT COUNT(*) c FROM email_log')).c;
     assert.ok(total > 50, `emails logged: ${total}`);
