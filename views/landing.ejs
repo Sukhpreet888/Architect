@@ -103,7 +103,7 @@
       <% plans.forEach(p => { const pop = p.key === 'studio'; %>
       <div class="lp-plan <%= pop ? 'pop' : '' %>"><% if (pop) { %><span class="lp-badge">Most popular</span><% } %>
         <h3><%= p.name %></h3>
-        <div class="lp-price"><%= p.price ? '$' + p.price : 'Custom' %><small><%= p.price ? '/month' : '' %></small></div>
+        <div class="lp-price"><%= p.price ? inr(p.price) : 'Custom' %><small><%= p.price ? '/month' : '' %></small></div>
         <ul><li><%- icon('check') %><%= p.users ? p.users + ' user' + (p.users > 1 ? 's' : '') : 'Custom users' %></li><li><%- icon('check') %><%= p.projects ? p.projects + ' active projects' : 'Custom projects' %></li>
           <li><%- icon('check') %><%= p.storageMb ? (p.storageMb / 1024) + ' GB storage' : 'Custom storage' %></li><li><%- icon('check') %>All modules &amp; email reminders</li></ul>
         <a class="btn <%= pop ? '' : 'lp-btn-outline' %>" href="/register">Start free trial</a>

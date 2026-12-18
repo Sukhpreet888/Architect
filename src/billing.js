@@ -73,6 +73,12 @@ async function activatePlan(org, planKey, card, custom = {}) {
 /** Charge the recurring amount for an org whose billing date has arrived. */
 async function chargeRenewal(org) {
   const amount = monthlyAmount(org);
+  if (!org.card_last4 && amount > 0) {
+    // Paid by UPI (no card on file): the workspace pauses until the next UPI payment is approved.
+    await db.update('orgs', org.id, { plan_status: 'past_due' });
+    await record(org.id, 'renewal', `${PLANS[org.plan].name} plan renewal — awaiting UPI payment`, amount, 'due');
+    return { ok: false, error: 'Your monthly subscription is due. Pay by UPI and upload the payment screenshot to continue.', amount };
+  }
   const res = provider.charge({ last4: org.card_last4, amount });
   if (!res.ok) {
     await db.update('orgs', org.id, { plan_status: 'past_due' });
@@ -82,6 +88,48 @@ async function chargeRenewal(org) {
   await db.update('orgs', org.id, { plan_status: 'active', next_billing_date: addDays(org.next_billing_date || today(), 30) });
   await record(org.id, 'renewal', `${PLANS[org.plan].name} plan — monthly subscription`, amount, 'paid');
   return { ok: true, amount };
+}
+
+// ---------------------------------------------------------------- UPI payments (QR + screenshot, approved by a super admin)
+const upiPending = async (orgId) => await db.get("SELECT * FROM plan_payments WHERE org_id = ? AND status = 'pending' ORDER BY id DESC LIMIT 1", orgId);
+const upiLatest = async (orgId) => await db.get('SELECT * FROM plan_payments WHERE org_id = ? ORDER BY id DESC LIMIT 1', orgId);
+
+/** Record a submitted UPI payment (screenshot already stored). The plan starts only when a super admin approves it. */
+async function submitUpiPayment(org, planKey, { reference, file, userId }) {
+  const plan = PLANS[planKey];
+  if (!plan || !plan.price) return { ok: false, error: 'Choose a plan with a fixed monthly price to pay by UPI.' };
+  if (!file) return { ok: false, error: 'Upload the payment screenshot.' };
+  if (await upiPending(org.id)) return { ok: false, error: 'A payment is already waiting for approval.' };
+  const amount = monthlyAmount({ ...org, plan: planKey });
+  const id = await db.insert('plan_payments', {
+    org_id: org.id, plan: planKey, amount, method: 'upi', reference: reference || null,
+    proof_name: file.filename, proof_original: file.originalname, proof_size: file.size || 0, submitted_by: userId,
+  });
+  await record(org.id, 'payment', `${plan.name} plan — UPI payment submitted for approval`, amount, 'pending');
+  return { ok: true, id, amount };
+}
+
+/** Super admin approves: the plan starts now and runs for 30 days. */
+async function approveUpiPayment(paymentId, adminId) {
+  return await db.tx(async () => {
+    const p = await db.get('SELECT * FROM plan_payments WHERE id = ? FOR UPDATE', paymentId);
+    if (!p || p.status !== 'pending') return { ok: false, error: 'This payment has already been decided.' };
+    const plan = PLANS[p.plan];
+    await db.update('orgs', p.org_id, { plan: p.plan, plan_status: 'active', next_billing_date: addDays(today(), 30) });
+    await db.update('plan_payments', p.id, { status: 'approved', decided_by: adminId, decided_at: new Date().toISOString() });
+    await record(p.org_id, 'subscription', `${plan.name} plan activated — UPI payment approved`, p.amount, 'paid');
+    return { ok: true, payment: { ...p, status: 'approved' } };
+  });
+}
+
+async function rejectUpiPayment(paymentId, adminId, note) {
+  return await db.tx(async () => {
+    const p = await db.get('SELECT * FROM plan_payments WHERE id = ? FOR UPDATE', paymentId);
+    if (!p || p.status !== 'pending') return { ok: false, error: 'This payment has already been decided.' };
+    await db.update('plan_payments', p.id, { status: 'rejected', note: note || null, decided_by: adminId, decided_at: new Date().toISOString() });
+    await record(p.org_id, 'payment', `${PLANS[p.plan].name} plan — UPI payment not approved`, p.amount, 'failed');
+    return { ok: true, payment: { ...p, status: 'rejected', note: note || null } };
+  });
 }
 
 async function buyAddon(org, key, qty) {
@@ -97,4 +145,7 @@ async function buyAddon(org, key, qty) {
   return { ok: true, amount, description: `${a.name} ×${qty}` };
 }
 
-module.exports = { provider, trialActive, monthlyAmount, parseCard, activatePlan, chargeRenewal, buyAddon, record };
+module.exports = {
+  provider, trialActive, monthlyAmount, parseCard, activatePlan, chargeRenewal, buyAddon, record,
+  upiPending, upiLatest, submitUpiPayment, approveUpiPayment, rejectUpiPayment,
+};

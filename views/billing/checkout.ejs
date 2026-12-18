@@ -1,10 +1,45 @@
 <%- include('../partials/head') %>
+<% const showUpi = !(sub.onTrial && !sub.expired && sub.trialDaysLeft >= 0) && plan.price; %>
+<% if (showUpi) { const pending = upiLast && upiLast.status === 'pending'; %>
+<div class="card upi-card" id="pay-upi">
+  <h2>Pay by UPI</h2>
+  <% if (pending) { %>
+    <div class="flash success">Your payment of <b><%= inr(upiLast.amount) %></b> for the <b><%= C.PLANS[upiLast.plan] ? C.PLANS[upiLast.plan].name : upiLast.plan %></b> plan was submitted on <%= fmtDate(upiLast.created_at.slice(0, 10)) %> and is <b>waiting for approval</b>. Your plan starts as soon as it is approved, and we will email you.</div>
+    <p class="muted small">UPI reference: <%= upiLast.reference || '—' %> · <a href="/billing/upi-payment/<%= upiLast.id %>/screenshot" target="_blank" rel="noopener">View your screenshot</a></p>
+  <% } else { %>
+    <% if (upiLast && upiLast.status === 'rejected') { %><div class="flash error">Your last payment (<%= fmtDate(upiLast.created_at.slice(0, 10)) %>) could not be approved<%= upiLast.note ? ': ' + upiLast.note.replace(/[.!?]*$/, '.') : '.' %> Please check and upload the screenshot again.</div><% } %>
+    <div class="upi-grid">
+      <div class="upi-qr">
+        <img src="<%= upi.qr %>" alt="UPI QR code to pay <%= upi.name %>" width="240" height="252">
+        <div class="small"><b><%= upi.name %></b></div>
+        <div class="muted small">UPI ID: <b><%= upi.id %></b></div>
+      </div>
+      <div>
+        <ol class="upi-steps">
+          <li>Open any UPI app (Google Pay, PhonePe, Paytm, BHIM…) and scan the QR code.</li>
+          <li>Pay <b><%= inr(upiAmount) %></b> for the <b><%= plan.name %></b> plan (1 month).</li>
+          <li>Take a screenshot of the "payment successful" screen and upload it below.</li>
+        </ol>
+        <form method="post" action="/billing/upi-payment" enctype="multipart/form-data">
+          <input type="hidden" name="plan" value="<%= plan.key %>">
+          <label>UPI transaction ID / UTR <span class="muted">(optional, helps us find your payment)</span></label>
+          <input name="reference" maxlength="64" placeholder="e.g. 434512345678">
+          <label>Payment successful screenshot</label>
+          <input type="file" name="screenshot" accept="image/png,image/jpeg,image/webp,application/pdf" required>
+          <p class="muted small">JPG, PNG, WEBP or PDF. Your plan starts once our team approves the payment, usually within one working day.</p>
+          <p><button class="btn">Submit payment for approval</button></p>
+        </form>
+      </div>
+    </div>
+  <% } %>
+</div>
+<% } %>
 <div class="grid g2">
 <div class="card">
   <% const inTrial = sub.onTrial && !sub.expired && sub.trialDaysLeft >= 0; %>
   <h2><%= inTrial ? 'Choose' : 'Activate' %> the <%= plan.name %> plan</h2>
   <% if (inTrial) { %><div class="flash success">You're on your free trial (<%= sub.trialDaysLeft %> day<%= sub.trialDaysLeft === 1 ? '' : 's' %> left). <b>No card needed now</b> — you'll be asked for card details when the trial ends on <%= fmtDate(org.trial_ends_at) %>. You can add one now if you prefer.</div>
-  <% } else { %><div class="flash error">Your free trial has ended. Add your card details to activate the plan and continue using ARCHFLOW.</div><% } %>
+  <% } else { %><div class="flash error">Your free trial has ended. <%= plan.price ? 'Pay by UPI above, or add' : 'Add' %> your card details to activate the plan and continue using ARCHFLOW.</div><% } %>
   <form method="post" action="/billing/checkout">
     <input type="hidden" name="plan" value="<%= plan.key %>"><input type="hidden" name="onboarding" value="<%= onboarding ? 1 : 0 %>">
     <% if (plan.key === 'enterprise') { %>
@@ -23,7 +58,7 @@
 <div class="card">
   <h2>Summary</h2>
   <table><tr><td>Plan</td><td class="right"><b><%= plan.name %></b></td></tr>
-  <tr><td>Price</td><td class="right"><%= plan.price ? '$' + plan.price + '/month' : 'Custom' %></td></tr>
+  <tr><td>Price</td><td class="right"><%= plan.price ? inr(plan.price) + '/month' : 'Custom' %></td></tr>
   <tr><td>Users in use</td><td class="right"><%= usage.users %><%= plan.users ? ' / ' + plan.users : '' %></td></tr>
   <tr><td>Active projects</td><td class="right"><%= usage.projects %><%= plan.projects ? ' / ' + plan.projects : '' %></td></tr>
   <tr><td>First charge</td><td class="right"><%= sub.onTrial && !sub.expired ? fmtDate(org.trial_ends_at) + ' (end of trial)' : 'Today' %></td></tr></table>

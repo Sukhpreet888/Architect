@@ -90,9 +90,11 @@ function ready() {
       const r = await driver.query(`SELECT to_regclass('archflow.${TABLES[TABLES.length - 1]}') AS t`, []);
       if (!r.rows[0] || !r.rows[0].t) await driver.exec(SCHEMA);
       // upgrades for databases created by older versions (only run when the newest change is missing)
+      // Keep this check pointed at the NEWEST entry in db/migrations.sql.
       const m = await driver.query(`SELECT 1 FROM information_schema.columns
         WHERE table_schema = 'archflow' AND table_name = 'users' AND column_name = 'verify_sent_at'`, []);
-      if (!m.rows.length) await driver.exec(MIGRATIONS);
+      const p = await driver.query("SELECT to_regclass('archflow.plan_payments') AS t", []);
+      if (!m.rows.length || !p.rows[0] || !p.rows[0].t) await driver.exec(MIGRATIONS);
     })().catch((e) => { readyPromise = null; throw e; });
   }
   return readyPromise;

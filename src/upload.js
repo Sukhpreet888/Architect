@@ -26,14 +26,14 @@ function make(exts) {
 }
 
 /** Wrap multer so errors become flash messages and the org storage limit is enforced. */
-function single(field, exts = DOC_EXT) {
+function single(field, exts = DOC_EXT, { quota = true } = {}) {
   const mw = make(exts).single(field);
-  return (req, res, next) => mw(req, res, (err) => afterUpload(req, err).then(() => next(), next));
+  return (req, res, next) => mw(req, res, (err) => afterUpload(req, err, quota).then(() => next(), next));
 }
-async function afterUpload(req, err) {
+async function afterUpload(req, err, quota = true) {
   {
     if (err) req.uploadError = err.code === 'LIMIT_FILE_SIZE' ? 'File is larger than 100 MB.' : err.message;
-    if (req.file && req.org) {
+    if (req.file && req.org && quota) {
       const usage = await S.orgUsage(req.org.id); const limits = S.orgLimits(req.org);
       if (usage.storageBytes + req.file.size > limits.storageMb * 1048576) {
         storage.discardTemp(req.file); req.file = undefined;

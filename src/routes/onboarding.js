@@ -38,7 +38,11 @@ router.get('/billing/checkout', requireOrg, perm('billing'), async (req, res) =>
   const plan = PLANS[req.query.plan];
   if (!plan) return res.redirect('/billing/plans');
   const usage = await S.orgUsage(req.org.id);
-  res.render('billing/checkout', { title: `Checkout — ${plan.name}`, plan, usage, onboarding: req.query.onboarding === '1' });
+  const upiLast = await B.upiLatest(req.org.id);
+  res.render('billing/checkout', {
+    title: `Checkout — ${plan.name}`, plan, usage, onboarding: req.query.onboarding === '1',
+    upi: config.upi, upiLast, upiAmount: B.monthlyAmount({ ...req.org, plan: plan.key }),
+  });
 });
 router.post('/billing/checkout', requireOrg, perm('billing'), async (req, res) => {
   const plan = PLANS[req.body.plan];

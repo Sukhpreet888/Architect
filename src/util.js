@@ -92,7 +92,13 @@ function parseTemplate(body) {
 async function mapSeq(list, fn) { const out = []; for (let i = 0; i < list.length; i++) out.push(await fn(list[i], i)); return out; }
 async function filterSeq(list, fn) { const out = []; for (let i = 0; i < list.length; i++) if (await fn(list[i], i)) out.push(list[i]); return out; }
 
+/** Subscription amounts are in Indian rupees: ₹1,499 or ₹1,499.50 */
+function inr(n) {
+  const v = Number(n) || 0;
+  return `₹${v.toLocaleString('en-IN', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+}
 module.exports = {
+  inr,
   mapSeq, filterSeq,
   hashPassword, checkPassword, token, today, setToday, addDays, daysBetween, fmtDate, fmtMoney, fmtBytes,
   esc, isEmail, num, int, arr, isDate, parseTemplate,
