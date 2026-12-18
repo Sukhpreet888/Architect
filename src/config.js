@@ -48,7 +48,18 @@ const config = {
     from: process.env.MAIL_FROM || 'ARCHFLOW <no-reply@archflow.app>',
     sales: process.env.SALES_EMAIL || 'sales@archflow.app',
   },
+  // Subscription payment by UPI after the free trial: customers scan the QR, pay, upload a screenshot,
+  // and a super admin approves it. The QR image is public/img/upi-qr.jpg.
+  upi: {
+    id: process.env.UPI_ID || 'sukhpreet08@ptaxis',
+    name: process.env.UPI_NAME || 'SUKHPREET KAUR',
+    qr: '/static/img/upi-qr.jpg',
+  },
 };
+
+/** Platform super admins (approve UPI payments): comma-separated emails in SUPER_ADMIN_EMAILS. */
+const superAdminEmails = () => String(process.env.SUPER_ADMIN_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+const isSuperAdmin = (user) => !!user && !!user.email_verified && superAdminEmails().includes(String(user.email).toLowerCase());
 
 // ---------------------------------------------------------------- Plans
 const PLANS = {
@@ -186,6 +197,7 @@ Phase: Handover & Closeout
 `;
 
 module.exports = {
+  superAdminEmails, isSuperAdmin,
   config, PLANS, TRIAL_LIMITS, ADDONS, ROLES, PERMS, PROJECT_TYPES, AREA_UNITS, SCOPES, PRIORITIES,
   TASK_STATUSES, INVOICE_STATUSES, PAYMENT_METHODS, EXPENSE_CATEGORIES, APPROVAL_TYPES, DECISIONS,
   INVOICE_REMINDERS, DEFAULT_TEMPLATE,

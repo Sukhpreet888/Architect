@@ -79,7 +79,7 @@ app.use((req, res, next) => {
       const text = label || String(st || '').replace(/_/g, ' ');
       return `<span class="badge${cls ? ` b-${cls}` : ''}">${U.esc(text.charAt(0).toUpperCase() + text.slice(1))}</span>`;
     },
-    title: 'ARCHFLOW', user: null, org: null, role: null, can: () => false, sub: null,
+    title: 'ARCHFLOW', user: null, isSuperAdmin: false, org: null, role: null, can: () => false, sub: null,
   });
   next();
 });
@@ -91,6 +91,7 @@ app.use(async (req, res, next) => {
   const user = await db.get('SELECT id, name, email, email_verified FROM users WHERE id = ?', uid);
   if (!user) { req.session = null; return next(); }
   req.user = user; res.locals.user = user;
+  res.locals.isSuperAdmin = C.isSuperAdmin(user);
   let m = req.session.orgId && await db.get('SELECT * FROM memberships WHERE user_id = ? AND org_id = ? AND active = 1', uid, req.session.orgId);
   if (!m) m = await db.get('SELECT * FROM memberships WHERE user_id = ? AND active = 1 ORDER BY id LIMIT 1', uid);
   if (m) {
@@ -111,6 +112,7 @@ app.use(require('./routes/auth'));
 app.use(require('./routes/onboarding'));
 app.use(require('./routes/org'));
 app.use(require('./routes/billing'));
+app.use(require('./routes/superadmin'));
 app.use(require('./routes/dashboard'));
 app.use(require('./routes/projects'));
 app.use(require('./routes/tasks'));

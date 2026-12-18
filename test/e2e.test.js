@@ -12,6 +12,7 @@ process.env.SMTP_HOST = '';
 process.env.DATABASE_URL = ''; // embedded Postgres for tests
 process.env.SUPABASE_URL = '';
 process.env.BOOTSTRAP_FIRST_USER = '0';
+process.env.SUPER_ADMIN_EMAILS = 'owner@archflow.test';
 
 const app = require('../src/app');
 const db = require('../src/db');
@@ -537,6 +538,88 @@ test('ARCHFLOW full flow', async (t) => {
     assert.equal(r.location, '/billing', 'read-only when payment fails');
     r = await admin.post('/billing/payment-method', { card_number: '4242424242424242', card_expiry: '12/30', card_cvc: '123' });
     assert.equal((await db.get('SELECT plan_status FROM orgs')).plan_status, 'active');
+    U.setToday(null);
+  });
+
+  await t.test('UPI payment after the trial: QR, screenshot upload, super admin approval, renewal', async () => {
+    const owner = client(); await signup(owner, 'Platform Owner', 'owner@archflow.test');
+    const boss = client(); await signup(boss, 'Ravi Boss', 'ravi@upi.test');
+    let r = await boss.post('/onboarding/workspace', { name: 'Ravi Designs', currency: 'INR', area_unit: 'sqft', billing_email: 'ravi@upi.test' });
+    const org = await db.get("SELECT * FROM orgs WHERE name = 'Ravi Designs'");
+    // no QR during the free trial
+    r = await boss.get('/billing/checkout?plan=solo');
+    assert.doesNotMatch(r.text, /Pay by UPI/);
+    // trial over: admin is sent to choose a plan; checkout shows the QR, UPI ID and amount
+    U.setToday(U.addDays(org.trial_ends_at, 1));
+    r = await boss.get('/dashboard');
+    assert.equal(r.location, '/billing/plans');
+    r = await boss.get('/billing/checkout?plan=solo');
+    assert.match(r.text, /Pay by UPI/);
+    assert.match(r.text, /src="\/static\/img\/upi-qr\.jpg"/);
+    assert.match(r.text, /sukhpreet08@ptaxis/);
+    assert.match(r.text, /\$19\.00/);
+    r = await boss.get('/static/img/upi-qr.jpg');
+    assert.equal(r.status, 200);
+    const upload = (name, body, ref = 'UTR4321') => {
+      const fd = new FormData(); fd.append('plan', 'solo'); fd.append('reference', ref);
+      if (name) fd.append('screenshot', new Blob([body]), name);
+      return boss.post('/billing/upi-payment', null, { multipart: fd });
+    };
+    // screenshot is required, and only images / PDF are accepted
+    await upload(null);
+    await upload('notes.exe', 'MZ');
+    assert.equal((await db.get('SELECT COUNT(*) c FROM plan_payments')).c, 0);
+    // submit: waits for approval, workspace stays read-only
+    let b = await lastId();
+    r = await upload('paid.png', 'PNGDATA');
+    assert.equal(r.location, '/billing/checkout?plan=solo');
+    const pay = await db.get('SELECT * FROM plan_payments');
+    assert.deepEqual([pay.status, pay.plan, pay.amount, pay.reference, pay.org_id], ['pending', 'solo', 19, 'UTR4321', org.id]);
+    assert.ok((await emails("id > ? AND to_email = 'owner@archflow.test' AND subject LIKE 'UPI payment to approve:%'", b)).length, 'super admin emailed');
+    assert.ok((await emails("id > ? AND subject LIKE 'We received your payment screenshot%'", b)).length, 'customer emailed');
+    r = await boss.get('/billing/checkout?plan=solo');
+    assert.match(r.text, /waiting for approval/);
+    r = await boss.get('/dashboard');
+    assert.equal(r.location, '/billing/plans', 'still inactive until approved');
+    await upload('again.png', 'PNG');
+    assert.equal((await db.get('SELECT COUNT(*) c FROM plan_payments')).c, 1, 'one pending payment at a time');
+    // only super admins can review
+    assert.equal((await boss.get('/superadmin/payments')).status, 404);
+    assert.equal((await admin.get('/superadmin/payments')).status, 404);
+    r = await owner.get('/superadmin/payments');
+    assert.equal(r.status, 200);
+    assert.match(r.text, /Ravi Designs/);
+    assert.equal((await owner.get(`/superadmin/payments/${pay.id}/screenshot`)).status, 200);
+    assert.equal((await boss.get(`/billing/upi-payment/${pay.id}/screenshot`)).status, 200, 'customer can see their own screenshot');
+    assert.equal((await admin.get(`/billing/upi-payment/${pay.id}/screenshot`)).status, 404, 'other workspaces cannot');
+    // reject with a reason -> emailed, can upload again
+    b = await lastId();
+    await owner.post(`/superadmin/payments/${pay.id}/reject`, { note: 'Amount not received' });
+    assert.equal((await db.get('SELECT status FROM plan_payments WHERE id = ?', pay.id)).status, 'rejected');
+    const rej = await emails("id > ? AND subject = 'Your UPI payment could not be approved'", b);
+    assert.ok(rej.length && rej[0].body_html.includes('Amount not received'));
+    r = await boss.get('/billing/checkout?plan=solo');
+    assert.match(r.text, /could not be approved: Amount not received\. Please/);
+    // resubmit and approve -> plan starts for 30 days
+    await upload('paid2.png', 'PNG2', 'UTR9999');
+    const pay2 = await db.get("SELECT * FROM plan_payments WHERE status = 'pending'");
+    b = await lastId();
+    await owner.post(`/superadmin/payments/${pay2.id}/approve`, {});
+    let o = await db.get('SELECT * FROM orgs WHERE id = ?', org.id);
+    assert.deepEqual([o.plan, o.plan_status, o.next_billing_date, o.card_last4], ['solo', 'active', U.addDays(U.today(), 30), null]);
+    assert.ok((await emails("id > ? AND subject = 'Payment approved — your Solo plan is active'", b)).length);
+    r = await boss.get('/dashboard');
+    assert.equal(r.status, 200, 'workspace unlocked');
+    r = await owner.post(`/superadmin/payments/${pay2.id}/approve`, {});
+    assert.equal((await db.get("SELECT COUNT(*) c FROM billing_events WHERE org_id = ? AND description LIKE '%UPI payment approved%'", org.id)).c, 1, 'approved once');
+    // next month: no card on file -> payment due, workspace paused, QR shown again
+    U.setToday(o.next_billing_date); await runReminders();
+    o = await db.get('SELECT * FROM orgs WHERE id = ?', org.id);
+    assert.equal(o.plan_status, 'past_due');
+    r = await boss.get('/dashboard');
+    assert.equal(r.location, '/billing/checkout?plan=solo');
+    r = await boss.get('/billing/checkout?plan=solo');
+    assert.match(r.text, /Submit payment for approval/);
     U.setToday(null);
   });
 

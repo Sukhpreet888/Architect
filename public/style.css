@@ -217,3 +217,11 @@ tr.task-done td a{color:var(--muted);text-decoration:line-through}
 .site-hero-actions{display:flex;gap:8px}.photo-btn{cursor:pointer}.photo-btn .ico{width:15px;height:15px}
 .photo-pick{display:flex;align-items:center;gap:12px}.photo-pick img{width:96px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
 .site-hero-actions{align-items:center}.site-hero-actions form{display:flex;margin:0}.site-hero-actions .btn{margin:0;height:32px}
+
+/* UPI payment (checkout after the trial) */
+.upi-card{margin-bottom:18px}
+.upi-grid{display:grid;grid-template-columns:260px 1fr;gap:24px;align-items:start}
+.upi-qr{text-align:center;border:1px solid var(--line);border-radius:var(--radius);padding:12px;background:#fff}
+.upi-qr img{width:100%;max-width:240px;height:auto;display:block;margin:0 auto 8px}
+.upi-steps{margin:0 0 12px 18px;padding:0;line-height:1.6}
+@media (max-width:720px){.upi-grid{grid-template-columns:1fr}.upi-qr{max-width:280px;margin:0 auto}}

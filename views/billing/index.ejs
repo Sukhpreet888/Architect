@@ -1,6 +1,8 @@
 <%- include('../partials/head') %>
 <div class="head"><div><h1>Billing & subscription</h1><p class="muted">Plan, usage, add-ons and payment method.</p></div>
 <a class="btn" href="/billing/plans">Upgrade / change plan</a></div>
+<% if (upiLast && upiLast.status === 'pending') { %><div class="flash success">UPI payment of $<%= Number(upiLast.amount).toFixed(2) %> for the <%= C.PLANS[upiLast.plan] ? C.PLANS[upiLast.plan].name : upiLast.plan %> plan is <b>waiting for approval</b> (submitted <%= fmtDate(upiLast.created_at.slice(0, 10)) %>).</div>
+<% } else if (upiLast && upiLast.status === 'rejected' && sub && sub.expired) { %><div class="flash error">Your last UPI payment could not be approved<%= upiLast.note ? ': ' + upiLast.note.replace(/[.!?]*$/, '.') : '.' %> <a href="/billing/checkout?plan=<%= upiLast.plan %>">Upload again</a></div><% } %>
 <div class="grid g4">
   <div class="kpi"><div class="l">Plan</div><div class="v"><%= plan ? plan.name : 'Trial' %></div><div><%- badge(org.plan_status) %></div></div>
   <% const pct = (a, b) => Math.min(100, Math.round(a / Math.max(b,1) * 100)); %>

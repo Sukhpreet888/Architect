@@ -18,7 +18,7 @@ function requireOrg(req, res, next) {
     // Trial over without a card on file: the admin is sent to add one (plan + card) before continuing.
     if (req.sub.expired && req.role === 'admin' && req.method === 'GET' && !p.startsWith('/billing') && !p.startsWith('/onboarding')) {
       req.flash('error', req.sub.onTrial
-        ? 'Your free trial has ended. Add your card details to continue using ARCHFLOW.'
+        ? 'Your free trial has ended. Pay by UPI or add your card details to continue using ARCHFLOW.'
         : 'Your subscription is inactive. Update your card details to continue.');
       return res.redirect(req.org.plan ? `/billing/checkout?plan=${req.org.plan}` : '/billing/plans');
     }

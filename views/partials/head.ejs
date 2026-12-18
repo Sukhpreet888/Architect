@@ -51,6 +51,7 @@
           <% } %>
           <a href="/org/team"><%- icon('team') %> Team & roles</a>
           <% if (can('billing')) { %><a href="/billing"><%- icon('billing') %> Billing & subscription</a><% } %>
+          <% if (isSuperAdmin) { %><a href="/superadmin/payments"><%- icon('billing') %> Approve UPI payments</a><% } %>
           <form method="post" action="/logout"><button><%- icon('logout') %> Sign out</button></form>
         </div>
       </details>

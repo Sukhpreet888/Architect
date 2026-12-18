@@ -65,6 +65,37 @@ const billingReceipt = async (org, description, amount) => await send({
   subject: `Receipt: ${description}`, title: 'Payment receipt', rows: [['Item', description], ['Amount', `$${Number(amount).toFixed(2)}`]],
   cta: { label: 'Billing history', url: url('/billing') },
 });
+const upiSubmitted = async (org, payment, submitter) => {
+  const plan = PLANS[payment.plan];
+  const admins = require('./config').superAdminEmails();
+  const rows = [['Workspace', org.name], ['Plan', plan.name], ['Amount', `$${Number(payment.amount).toFixed(2)}`], ['UPI reference', payment.reference || '—'], ['Submitted by', `${submitter.name} <${submitter.email}>`]];
+  if (admins.length) {
+    await send({
+      to: admins, category: 'billing', subject: `UPI payment to approve: ${org.name} — ${plan.name}`,
+      title: 'New UPI payment to review', intro: 'A workspace uploaded a payment screenshot. Check that the money was received, then approve or reject it.',
+      rows, cta: { label: 'Review payment', url: url('/superadmin/payments') },
+    });
+  }
+  return await send({
+    to: [org.billing_email, ...await S.emailsForRoles(org.id, ['admin'])], orgId: org.id, category: 'billing',
+    subject: `We received your payment screenshot — ${plan.name} plan`, title: 'Payment received for review',
+    intro: 'Thank you. Your payment is being checked. Your plan starts as soon as it is approved, and we will email you then.',
+    rows, cta: { label: 'View billing', url: url('/billing') },
+  });
+};
+const upiDecision = async (org, payment) => {
+  const plan = PLANS[payment.plan];
+  const approved = payment.status === 'approved';
+  return await send({
+    to: [org.billing_email, ...await S.emailsForRoles(org.id, ['admin'])], orgId: org.id, category: 'billing',
+    subject: approved ? `Payment approved — your ${plan.name} plan is active` : 'Your UPI payment could not be approved',
+    title: approved ? 'Subscription activated' : 'Payment not approved',
+    intro: approved ? `Thank you. Your ${plan.name} plan is active until ${fmtDate(org.next_billing_date)}.`
+      : `We could not confirm your payment.${payment.note ? ` Reason: ${payment.note.replace(/[.!?]*$/, '.')}` : ''} Please check the details and upload the screenshot again.`,
+    rows: [['Plan', plan.name], ['Amount', `$${Number(payment.amount).toFixed(2)}`], ['UPI reference', payment.reference || '—']],
+    cta: approved ? { label: 'Open your dashboard', url: url('/dashboard') } : { label: 'Upload again', url: url(`/billing/checkout?plan=${payment.plan}`) },
+  });
+};
 const trialReminder = async (org, daysLeft) => {
   const addCardUrl = url(org.plan ? `/billing/checkout?plan=${org.plan}` : '/billing/plans');
   return await send({
@@ -271,7 +302,7 @@ const siteVisitScheduled = async (visit, project, reminder) => {
 };
 
 module.exports = {
-  verification, passwordReset, workspaceCreated, invite, roleChanged, subscriptionActivated, paymentFailed, billingReceipt,
+  verification, passwordReset, workspaceCreated, invite, roleChanged, subscriptionActivated, paymentFailed, billingReceipt, upiSubmitted, upiDecision,
   trialReminder, renewalReminder, usageLimitReached, projectCreated, phaseCompleted, projectClosed, taskAssigned, taskUpdated,
   taskDueReminder, approvalRequested, approvalDecision, approvalFinal, approvalPendingReminder, documentVersion,
   invoiceIssued, invoiceReminder, paymentReceived, expenditureSubmitted, expenditureDecided, budgetAlert, reorderAlert, siteVisitScheduled,

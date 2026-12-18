@@ -68,6 +68,7 @@ reminder is sent once, and missed runs catch up without spamming.
 
 ## Notes
 
+- After the trial, a workspace admin can also **pay by UPI**: the checkout page shows the QR (`public/img/upi-qr.jpg`), the admin pays and uploads the "payment successful" screenshot (+ optional UTR). A **super admin** (emails in `SUPER_ADMIN_EMAILS`) reviews it at `/superadmin/payments` and approves (plan active for 30 days) or rejects with a reason; both sides are emailed. Workspaces without a card are asked to pay by UPI again at each renewal.
 - Subscription payments use a simulated gateway (`src/billing.js` → `provider.charge`): any card number works except ones ending in `0002`, which are declined. Swap in Stripe/Razorpay there.
 - When the trial ends without a plan, or a renewal fails, the workspace becomes read-only until billing is fixed.
 - Supabase Auth is not used: ARCHFLOW keeps its own users, email verification and invitations (all by email).
