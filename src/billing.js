@@ -81,6 +81,7 @@ async function approveUpiPayment(paymentId, adminId) {
     const from = org.plan_status === 'active' && org.plan === p.plan && org.next_billing_date > today() ? org.next_billing_date : today();
     await db.update('orgs', p.org_id, { plan: p.plan, plan_status: 'active', next_billing_date: addDays(from, 30) });
     await db.update('plan_payments', p.id, { status: 'approved', decided_by: adminId, decided_at: new Date().toISOString() });
+    if (org.plan_status === 'trial' && org.trial_ends_at >= today()) await record(p.org_id, 'subscription', 'Free trial ended early — paid plan started', 0, 'ok');
     await record(p.org_id, 'subscription', `${plan.name} plan activated — UPI payment approved`, p.amount, 'paid');
     return { ok: true, payment: { ...p, status: 'approved' } };
   });

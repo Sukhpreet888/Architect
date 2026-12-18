@@ -38,7 +38,8 @@
   <div class="card">
     <h2>Payment</h2>
     <p>Subscriptions are paid by <b>UPI</b>: scan the QR code, pay, and upload the payment screenshot. Your plan starts (or renews for 30 days) once the payment is approved.</p>
-    <% if (org.plan && C.PLANS[org.plan] && C.PLANS[org.plan].price && org.plan_status !== 'trial') { %><p><a class="btn" href="/billing/checkout?plan=<%= org.plan %>">Pay by UPI</a></p><% } %>
+    <% if (org.plan && C.PLANS[org.plan] && C.PLANS[org.plan].price && org.plan_status !== 'trial') { %><p><a class="btn" href="/billing/checkout?plan=<%= org.plan %>">Pay by UPI</a></p>
+    <% } else if (org.plan_status === 'trial' && !(sub && sub.expired)) { %><p>Don't want to wait for the trial to end? <a class="btn" href="<%= org.plan && C.PLANS[org.plan].price ? '/billing/checkout?plan=' + org.plan + '&pay=1#pay-upi' : '/billing/plans' %>">End trial &amp; pay now</a></p><% } %>
     <form method="post" action="/billing/contact">
       <label>Billing email <span class="muted">(receives renewal reminders and approval emails)</span></label><input type="email" name="billing_email" value="<%= org.billing_email || '' %>">
       <p><button class="btn grey">Save billing email</button></p>

@@ -644,6 +644,41 @@ test('ARCHFLOW full flow', async (t) => {
     U.setToday(null);
   });
 
+  await t.test('end the free trial early: pay by UPI now, plan starts on approval', async () => {
+    const early = client(); await signup(early, 'Early Bird', 'early@upi.test');
+    await early.post('/onboarding/workspace', { name: 'Early Studio', currency: 'INR', area_unit: 'sqft', billing_email: 'early@upi.test' });
+    const org = await db.get("SELECT * FROM orgs WHERE name = 'Early Studio'");
+    assert.equal(org.plan_status, 'trial');
+    // during the trial the QR is hidden until the admin chooses to pay now
+    let r = await early.get('/billing/checkout?plan=solo');
+    assert.match(r.text, /End trial &amp; pay now/);
+    assert.doesNotMatch(r.text, /upi-qr\.jpg/);
+    r = await early.get('/billing/checkout?plan=solo&pay=1');
+    assert.match(r.text, /upi-qr\.jpg/);
+    assert.match(r.text, /the trial ends and your paid <b>Solo<\/b> plan starts/);
+    r = await early.get('/billing/checkout?plan=enterprise&pay=1');
+    assert.doesNotMatch(r.text, /upi-qr\.jpg/, 'no QR for custom-priced plans');
+    const fd = new FormData(); fd.append('plan', 'solo'); fd.append('screenshot', new Blob(['PNG']), 'early.png');
+    r = await early.post('/billing/upi-payment', null, { multipart: fd });
+    assert.equal(r.location, '/billing/checkout?plan=solo&pay=1');
+    const pay = await db.get('SELECT * FROM plan_payments WHERE org_id = ?', org.id);
+    assert.deepEqual([pay.status, pay.amount], ['pending', 1499]);
+    r = await early.get('/billing/checkout?plan=solo');
+    assert.match(r.text, /waiting for approval/, 'pending payment shown even without ?pay=1');
+    assert.equal((await db.get('SELECT plan_status FROM orgs WHERE id = ?', org.id)).plan_status, 'trial', 'trial continues until approved');
+    await owner.post(`/superadmin/payments/${pay.id}/approve`, {});
+    const o = await db.get('SELECT * FROM orgs WHERE id = ?', org.id);
+    assert.deepEqual([o.plan, o.plan_status, o.next_billing_date], ['solo', 'active', U.addDays(U.today(), 30)]);
+    assert.ok(await db.get("SELECT 1 FROM billing_events WHERE org_id = ? AND description = 'Free trial ended early — paid plan started'", org.id));
+    r = await early.get('/dashboard');
+    assert.equal(r.status, 200);
+    assert.doesNotMatch(r.text, /Free trial:/, 'trial banner gone');
+    // no trial-ending reminders for a paid workspace
+    U.setToday(U.addDays(org.trial_ends_at, -1)); const b = await lastId(); await runReminders();
+    assert.equal((await emails("id > ? AND to_email = 'early@upi.test' AND subject LIKE '%trial%'", b)).length, 0);
+    U.setToday(null);
+  });
+
   await t.test('every notification is an email', async () => {
     const total = (await db.get('SELECT COUNT(*) c FROM email_log')).c;
     assert.ok(total > 50, `emails logged: ${total}`);
