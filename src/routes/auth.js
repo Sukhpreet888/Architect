@@ -2,7 +2,10 @@
 const router = require('express').Router();
 const db = require('../db');
 const N = require('../notify');
-const { config } = require('../config');
+const { config, superAdminEmails } = require('../config');
+const { requireAuth } = require('../mw');
+// Super admin accounts cannot reset their password by email; they change it while signed in.
+const isSuperAdminEmail = (email) => superAdminEmails().includes(String(email || '').toLowerCase());
 const { hashPassword, checkPassword, token, isEmail } = require('../util');
 
 // ---- email verification by link
@@ -89,7 +92,7 @@ router.post('/logout', (req, res) => { req.session = null; res.redirect('/'); })
 router.get('/forgot', (req, res) => res.render('auth/forgot', { title: 'Forgot password' }));
 router.post('/forgot', async (req, res) => {
   const u = await db.get('SELECT * FROM users WHERE email = ?', String(req.body.email || '').trim().toLowerCase());
-  if (u) {
+  if (u && !isSuperAdminEmail(u.email)) {
     const t = token();
     await db.run("UPDATE users SET reset_token = ?, reset_expires = to_char((now() + interval '1 hour') AT TIME ZONE 'utc', 'YYYY-MM-DD HH24:MI:SS') WHERE id = ?", t, u.id);
     await N.passwordReset(u, t);
@@ -98,17 +101,32 @@ router.post('/forgot', async (req, res) => {
   res.redirect('/login');
 });
 router.get('/reset/:token', async (req, res) => {
-  const u = await db.get("SELECT id FROM users WHERE reset_token = ? AND reset_expires > to_char(now() AT TIME ZONE 'utc', 'YYYY-MM-DD HH24:MI:SS')", req.params.token);
-  if (!u) { req.flash('error', 'Reset link is invalid or expired.'); return res.redirect('/forgot'); }
+  const u = await db.get("SELECT id, email FROM users WHERE reset_token = ? AND reset_expires > to_char(now() AT TIME ZONE 'utc', 'YYYY-MM-DD HH24:MI:SS')", req.params.token);
+  if (!u || isSuperAdminEmail(u.email)) { req.flash('error', 'Reset link is invalid or expired.'); return res.redirect('/forgot'); }
   res.render('auth/reset', { title: 'Choose a new password', token: req.params.token });
 });
 router.post('/reset/:token', async (req, res) => {
-  const u = await db.get("SELECT id FROM users WHERE reset_token = ? AND reset_expires > to_char(now() AT TIME ZONE 'utc', 'YYYY-MM-DD HH24:MI:SS')", req.params.token);
-  if (!u) { req.flash('error', 'Reset link is invalid or expired.'); return res.redirect('/forgot'); }
+  const u = await db.get("SELECT id, email FROM users WHERE reset_token = ? AND reset_expires > to_char(now() AT TIME ZONE 'utc', 'YYYY-MM-DD HH24:MI:SS')", req.params.token);
+  if (!u || isSuperAdminEmail(u.email)) { req.flash('error', 'Reset link is invalid or expired.'); return res.redirect('/forgot'); }
   if (String(req.body.password || '').length < 8) return res.status(422).render('auth/reset', { title: 'Choose a new password', token: req.params.token, errors: ['Password must be at least 8 characters.'] });
   await db.run('UPDATE users SET password_hash = ?, reset_token = NULL, reset_expires = NULL, email_verified = 1 WHERE id = ?', hashPassword(req.body.password), u.id);
   req.flash('success', 'Password updated. Please sign in.');
   res.redirect('/login');
+});
+
+// ---- change password while signed in (needs the current password)
+router.get('/account/password', requireAuth, (req, res) => res.render('auth/password', { title: 'Change password' }));
+router.post('/account/password', requireAuth, async (req, res) => {
+  const u = await db.get('SELECT * FROM users WHERE id = ?', req.user.id);
+  const pw = String(req.body.password || '');
+  const errors = [];
+  if (!checkPassword(req.body.current_password || '', u.password_hash)) errors.push('Your current password is not correct.');
+  if (pw.length < 8) errors.push('New password must be at least 8 characters.');
+  if (pw !== String(req.body.confirm || '')) errors.push('The new passwords do not match.');
+  if (errors.length) return res.status(422).render('auth/password', { title: 'Change password', errors });
+  await db.run('UPDATE users SET password_hash = ?, reset_token = NULL, reset_expires = NULL WHERE id = ?', hashPassword(pw), u.id);
+  req.flash('success', 'Password changed.');
+  res.redirect('/dashboard');
 });
 
 // ---- team invitations
