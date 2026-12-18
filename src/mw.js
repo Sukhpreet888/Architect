@@ -15,11 +15,11 @@ function requireOrg(req, res, next) {
   requireAuth(req, res, () => {
     if (!req.org) return res.redirect('/onboarding/workspace');
     const p = req.originalUrl.split('?')[0];
-    // Trial over without a card on file: the admin is sent to add one (plan + card) before continuing.
+    // Trial over or payment due: the admin is sent to the UPI payment page before continuing.
     if (req.sub.expired && req.role === 'admin' && req.method === 'GET' && !p.startsWith('/billing') && !p.startsWith('/onboarding')) {
       req.flash('error', req.sub.onTrial
-        ? 'Your free trial has ended. Pay by UPI or add your card details to continue using ARCHFLOW.'
-        : 'Your subscription is inactive. Update your card details to continue.');
+        ? 'Your free trial has ended. Pay by UPI and upload the payment screenshot to continue using ARCHFLOW.'
+        : 'Your subscription is inactive. Pay by UPI and upload the payment screenshot to continue.');
       return res.redirect(req.org.plan ? `/billing/checkout?plan=${req.org.plan}` : '/billing/plans');
     }
     if (req.sub.expired && req.method !== 'GET' && !p.startsWith('/billing') && !p.startsWith('/onboarding')) {

@@ -28,7 +28,7 @@ const passwordReset = async (user, tok) => await send({
 });
 const workspaceCreated = async (org, user) => await send({
   to: user.email, orgId: org.id, category: 'billing', subject: `Your ${org.name} workspace is ready — 15-day free trial started`,
-  title: 'Workspace created', intro: `You are the Organisation Admin of ${org.name}. Your 15-day free trial is active — no card is needed until it ends. We'll email you before then to add your card details.`,
+  title: 'Workspace created', intro: `You are the Organisation Admin of ${org.name}. Your 15-day free trial is active — nothing to pay until it ends. We'll email you before then with the UPI payment details.`,
   rows: [['Trial ends', fmtDate(org.trial_ends_at)]], cta: { label: 'Open your dashboard', url: url('/dashboard') },
 });
 const invite = async (org, inv, inviter) => await send({
@@ -49,16 +49,15 @@ const subscriptionActivated = async (org) => {
     subject: org.plan_status === 'trial' ? `Plan selected: ${plan.name}` : `Subscription activated: ${plan.name} plan`,
     title: org.plan_status === 'trial' ? 'Plan selected' : 'Subscription activated',
     intro: org.plan_status !== 'trial' ? 'Thank you — your subscription is active.'
-      : org.card_last4 ? `Your card will be charged automatically when your trial ends on ${fmtDate(org.trial_ends_at)}.`
-        : `Enjoy your free trial. No card is needed until it ends on ${fmtDate(org.trial_ends_at)} — we'll remind you to add one.`,
-    rows: [['Plan', plan.name], ['Price', plan.price ? `${inr(plan.price)}/month` : 'Custom'], ['Card', org.card_last4 ? `•••• ${org.card_last4}` : '—']],
+      : `Enjoy your free trial. Nothing to pay until it ends on ${fmtDate(org.trial_ends_at)} — we'll remind you to pay by UPI then.`,
+    rows: [['Plan', plan.name], ['Price', plan.price ? `${inr(plan.price)}/month` : 'Custom'], ['Payment', 'UPI']],
     cta: { label: 'View billing', url: url('/billing') },
   });
 };
 const paymentFailed = async (org, reason) => await send({
   to: [org.billing_email, ...await S.emailsForRoles(org.id, ['admin'])], orgId: org.id, category: 'billing',
-  subject: 'Subscription payment failed', title: 'We could not process your payment', intro: `${reason} Please retry or choose another plan.`,
-  cta: { label: 'Retry payment', url: url('/billing') },
+  subject: 'Subscription payment needed', title: 'Your subscription needs attention', intro: `${reason}`,
+  cta: { label: 'Pay by UPI', url: url(org.plan && PLANS[org.plan]?.price ? `/billing/checkout?plan=${org.plan}` : '/billing/plans') },
 });
 const billingReceipt = async (org, description, amount) => await send({
   to: [org.billing_email, ...await S.emailsForRoles(org.id, ['admin'])], orgId: org.id, category: 'billing',
@@ -97,22 +96,23 @@ const upiDecision = async (org, payment) => {
   });
 };
 const trialReminder = async (org, daysLeft) => {
-  const addCardUrl = url(org.plan ? `/billing/checkout?plan=${org.plan}` : '/billing/plans');
+  const payUrl = url(org.plan ? `/billing/checkout?plan=${org.plan}` : '/billing/plans');
   return await send({
     to: [org.billing_email, ...await S.emailsForRoles(org.id, ['admin'])], orgId: org.id, category: 'billing',
-    subject: daysLeft > 0 ? `Your ARCHFLOW trial ends in ${daysLeft} day${daysLeft === 1 ? '' : 's'} — add your card details` : daysLeft === 0 ? 'Your ARCHFLOW trial ends today — add your card details' : 'Your ARCHFLOW trial has ended — add your card to continue',
+    subject: daysLeft > 0 ? `Your ARCHFLOW trial ends in ${daysLeft} day${daysLeft === 1 ? '' : 's'} — pay by UPI to continue` : daysLeft === 0 ? 'Your ARCHFLOW trial ends today — pay by UPI to continue' : 'Your ARCHFLOW trial has ended — pay by UPI to continue',
     title: daysLeft >= 0 ? 'Trial ending soon' : 'Trial ended',
     intro: daysLeft >= 0
-      ? `Your free trial ends on ${fmtDate(org.trial_ends_at)}. Add your card details${org.plan ? '' : ' and choose a plan'} to keep your projects running without interruption.`
-      : 'Your workspace is now read-only. Add your card details to activate your plan and continue where you left off.',
-    cta: { label: 'Add card details', url: addCardUrl },
+      ? `Your free trial ends on ${fmtDate(org.trial_ends_at)}. ${org.plan ? 'Scan' : 'Choose a plan, then scan'} the UPI QR code, pay, and upload the payment screenshot to keep your projects running. Your plan starts as soon as the payment is approved.`
+      : 'Your workspace is now read-only. Scan the UPI QR code, pay, and upload the payment screenshot — your plan starts as soon as the payment is approved.',
+    cta: { label: 'Pay by UPI', url: payUrl },
   });
 };
 const renewalReminder = async (org, amount) => await send({
   to: [org.billing_email, ...await S.emailsForRoles(org.id, ['admin'])], orgId: org.id, category: 'billing',
   subject: `Your ARCHFLOW subscription renews on ${fmtDate(org.next_billing_date)}`, title: 'Upcoming renewal',
+  intro: 'Pay by UPI and upload the payment screenshot before the renewal date to keep your workspace active.',
   rows: [['Plan', PLANS[org.plan]?.name || org.plan], ['Amount', inr(amount)], ['Renewal date', fmtDate(org.next_billing_date)]],
-  cta: { label: 'Manage billing', url: url('/billing') },
+  cta: { label: 'Pay by UPI', url: url(`/billing/checkout?plan=${org.plan}`) },
 });
 const usageLimitReached = async (org, what) => await send({
   to: await S.emailsForRoles(org.id, ['admin']), orgId: org.id, category: 'billing', subject: `Plan limit reached: ${what}`,

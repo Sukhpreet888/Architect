@@ -6,7 +6,7 @@ const B = require('../billing');
 const S = require('../services');
 const { PLANS, ADDONS } = require('../config');
 const { requireOrg, perm } = require('../mw');
-const { int } = require('../util');
+const { int, inr } = require('../util');
 const storage = require('../storage');
 const { single, PROOF_EXT } = require('../upload');
 
@@ -25,27 +25,15 @@ router.get('/billing', async (req, res) => {
 router.post('/billing/addon', async (req, res) => {
   const r = await B.buyAddon(req.org, req.body.addon, int(req.body.qty) || 1);
   if (!r.ok) { req.flash('error', r.error); return res.redirect('/billing'); }
-  const org = await db.get('SELECT * FROM orgs WHERE id = ?', req.org.id);
-  if (org.plan_status === 'past_due') await db.update('orgs', org.id, { plan_status: 'active' });
-  await N.billingReceipt(org, r.description, r.amount);
-  req.flash('success', `${r.description} added. New limits applied.`);
+  req.flash('success', `${r.description} added — new limits applied. ${inr(r.amount)}/month is added to your next UPI payment.`);
   res.redirect('/billing');
 });
 
-router.post('/billing/payment-method', async (req, res) => {
-  const card = B.parseCard(req.body);
-  if (card.error) { req.flash('error', card.error); return res.redirect('/billing'); }
-  const check = B.provider.charge({ last4: card.last4, amount: 0 });
-  if (!check.ok) { req.flash('error', check.error); return res.redirect('/billing'); }
-  await db.update('orgs', req.org.id, { card_last4: card.last4, card_brand: card.brand, billing_email: req.body.billing_email || req.org.billing_email });
-  await B.record(req.org.id, 'payment_method', `Payment method updated to ${card.brand} •••• ${card.last4}`, 0, 'ok');
-  // retry a failed renewal straight away
-  const org = await db.get('SELECT * FROM orgs WHERE id = ?', req.org.id);
-  if (org.plan_status === 'past_due') {
-    const r = await B.chargeRenewal(org);
-    if (r.ok) { await N.billingReceipt(org, 'Subscription renewal (retry)', r.amount); req.flash('success', 'Payment succeeded — subscription re-activated.'); }
-    else { await N.paymentFailed(org, r.error); req.flash('error', r.error); }
-  } else req.flash('success', 'Payment method updated.');
+router.post('/billing/contact', async (req, res) => {
+  const email = String(req.body.billing_email || '').trim().toLowerCase();
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { req.flash('error', 'Enter a valid billing email.'); return res.redirect('/billing'); }
+  await db.update('orgs', req.org.id, { billing_email: email || null });
+  req.flash('success', 'Billing email updated.');
   res.redirect('/billing');
 });
 
