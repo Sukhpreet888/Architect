@@ -1,7 +1,7 @@
 <%- include('../partials/head') %>
 <div class="head"><div><h1>Billing & subscription</h1><p class="muted">Plan, usage, add-ons and payment method.</p></div>
 <a class="btn" href="/billing/plans">Upgrade / change plan</a></div>
-<% if (upiLast && upiLast.status === 'pending') { %><div class="flash success">UPI payment of $<%= Number(upiLast.amount).toFixed(2) %> for the <%= C.PLANS[upiLast.plan] ? C.PLANS[upiLast.plan].name : upiLast.plan %> plan is <b>waiting for approval</b> (submitted <%= fmtDate(upiLast.created_at.slice(0, 10)) %>).</div>
+<% if (upiLast && upiLast.status === 'pending') { %><div class="flash success">UPI payment of <%= inr(upiLast.amount) %> for the <%= C.PLANS[upiLast.plan] ? C.PLANS[upiLast.plan].name : upiLast.plan %> plan is <b>waiting for approval</b> (submitted <%= fmtDate(upiLast.created_at.slice(0, 10)) %>).</div>
 <% } else if (upiLast && upiLast.status === 'rejected' && sub && sub.expired) { %><div class="flash error">Your last UPI payment could not be approved<%= upiLast.note ? ': ' + upiLast.note.replace(/[.!?]*$/, '.') : '.' %> <a href="/billing/checkout?plan=<%= upiLast.plan %>">Upload again</a></div><% } %>
 <div class="grid g4">
   <div class="kpi"><div class="l">Plan</div><div class="v"><%= plan ? plan.name : 'Trial' %></div><div><%- badge(org.plan_status) %></div></div>
@@ -14,7 +14,7 @@
   <div class="card">
     <h2>Subscription</h2>
     <table>
-      <tr><td>Monthly total</td><td class="right"><b>$<%= monthly.toFixed(2) %></b></td></tr>
+      <tr><td>Monthly total</td><td class="right"><b><%= inr(monthly) %></b></td></tr>
       <tr><td>Status</td><td class="right"><%- badge(org.plan_status) %></td></tr>
       <% if (org.plan_status === 'trial') { %><tr><td>Trial ends</td><td class="right"><%= fmtDate(org.trial_ends_at) %></td></tr><% } %>
       <tr><td>Next billing date</td><td class="right"><%= fmtDate(org.next_billing_date) %></td></tr>
@@ -28,7 +28,7 @@
     <% addons.forEach(a => { %>
     <form method="post" action="/billing/addon" class="row" style="align-items:flex-end;margin-bottom:8px">
       <input type="hidden" name="addon" value="<%= a.key %>">
-      <div><b><%= a.name %></b><div class="muted small"><%= a.label %> · $<%= a.price %>/month each</div></div>
+      <div><b><%= a.name %></b><div class="muted small"><%= a.label %> · <%= inr(a.price) %>/month each</div></div>
       <div style="max-width:90px"><input type="number" name="qty" min="1" value="1"></div>
       <div style="flex:0"><button class="btn sm">Buy</button></div>
     </form>
@@ -47,7 +47,7 @@
   <div class="card">
     <h2>Billing history</h2>
     <div class="tablewrap"><table><tr><th>Date</th><th>Description</th><th class="right">Amount</th><th>Status</th></tr>
-    <% history.forEach(h => { %><tr><td class="nowrap"><%= fmtDate(h.created_at) %></td><td><%= h.description %></td><td class="right">$<%= Number(h.amount).toFixed(2) %></td><td><%- badge(h.status) %></td></tr><% }) %>
+    <% history.forEach(h => { %><tr><td class="nowrap"><%= fmtDate(h.created_at) %></td><td><%= h.description %></td><td class="right"><%= inr(h.amount) %></td><td><%- badge(h.status) %></td></tr><% }) %>
     <% if (!history.length) { %><tr><td colspan="4" class="empty">No billing activity yet.</td></tr><% } %></table></div>
   </div>
 </div>

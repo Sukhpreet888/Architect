@@ -3,7 +3,7 @@
 const db = require('./db');
 const { send } = require('./email');
 const { config, ROLES, PLANS, DECISIONS, PRIORITIES } = require('./config');
-const { fmtDate, fmtMoney, mapSeq } = require('./util');
+const { fmtDate, fmtMoney, mapSeq, inr } = require('./util');
 const S = require('./services');
 
 const url = (p) => `${config.appUrl}${p}`;
@@ -51,7 +51,7 @@ const subscriptionActivated = async (org) => {
     intro: org.plan_status !== 'trial' ? 'Thank you — your subscription is active.'
       : org.card_last4 ? `Your card will be charged automatically when your trial ends on ${fmtDate(org.trial_ends_at)}.`
         : `Enjoy your free trial. No card is needed until it ends on ${fmtDate(org.trial_ends_at)} — we'll remind you to add one.`,
-    rows: [['Plan', plan.name], ['Price', plan.price ? `$${plan.price}/month` : 'Custom'], ['Card', org.card_last4 ? `•••• ${org.card_last4}` : '—']],
+    rows: [['Plan', plan.name], ['Price', plan.price ? `${inr(plan.price)}/month` : 'Custom'], ['Card', org.card_last4 ? `•••• ${org.card_last4}` : '—']],
     cta: { label: 'View billing', url: url('/billing') },
   });
 };
@@ -62,13 +62,13 @@ const paymentFailed = async (org, reason) => await send({
 });
 const billingReceipt = async (org, description, amount) => await send({
   to: [org.billing_email, ...await S.emailsForRoles(org.id, ['admin'])], orgId: org.id, category: 'billing',
-  subject: `Receipt: ${description}`, title: 'Payment receipt', rows: [['Item', description], ['Amount', `$${Number(amount).toFixed(2)}`]],
+  subject: `Receipt: ${description}`, title: 'Payment receipt', rows: [['Item', description], ['Amount', inr(amount)]],
   cta: { label: 'Billing history', url: url('/billing') },
 });
 const upiSubmitted = async (org, payment, submitter) => {
   const plan = PLANS[payment.plan];
   const admins = require('./config').superAdminEmails();
-  const rows = [['Workspace', org.name], ['Plan', plan.name], ['Amount', `$${Number(payment.amount).toFixed(2)}`], ['UPI reference', payment.reference || '—'], ['Submitted by', `${submitter.name} <${submitter.email}>`]];
+  const rows = [['Workspace', org.name], ['Plan', plan.name], ['Amount', inr(payment.amount)], ['UPI reference', payment.reference || '—'], ['Submitted by', `${submitter.name} <${submitter.email}>`]];
   if (admins.length) {
     await send({
       to: admins, category: 'billing', subject: `UPI payment to approve: ${org.name} — ${plan.name}`,
@@ -92,7 +92,7 @@ const upiDecision = async (org, payment) => {
     title: approved ? 'Subscription activated' : 'Payment not approved',
     intro: approved ? `Thank you. Your ${plan.name} plan is active until ${fmtDate(org.next_billing_date)}.`
       : `We could not confirm your payment.${payment.note ? ` Reason: ${payment.note.replace(/[.!?]*$/, '.')}` : ''} Please check the details and upload the screenshot again.`,
-    rows: [['Plan', plan.name], ['Amount', `$${Number(payment.amount).toFixed(2)}`], ['UPI reference', payment.reference || '—']],
+    rows: [['Plan', plan.name], ['Amount', inr(payment.amount)], ['UPI reference', payment.reference || '—']],
     cta: approved ? { label: 'Open your dashboard', url: url('/dashboard') } : { label: 'Upload again', url: url(`/billing/checkout?plan=${payment.plan}`) },
   });
 };
@@ -111,7 +111,7 @@ const trialReminder = async (org, daysLeft) => {
 const renewalReminder = async (org, amount) => await send({
   to: [org.billing_email, ...await S.emailsForRoles(org.id, ['admin'])], orgId: org.id, category: 'billing',
   subject: `Your ARCHFLOW subscription renews on ${fmtDate(org.next_billing_date)}`, title: 'Upcoming renewal',
-  rows: [['Plan', PLANS[org.plan]?.name || org.plan], ['Amount', `$${Number(amount).toFixed(2)}`], ['Renewal date', fmtDate(org.next_billing_date)]],
+  rows: [['Plan', PLANS[org.plan]?.name || org.plan], ['Amount', inr(amount)], ['Renewal date', fmtDate(org.next_billing_date)]],
   cta: { label: 'Manage billing', url: url('/billing') },
 });
 const usageLimitReached = async (org, what) => await send({

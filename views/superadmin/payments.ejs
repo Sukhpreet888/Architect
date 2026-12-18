@@ -10,7 +10,7 @@
       <td><%= fmtDate(p.created_at.slice(0, 10)) %></td>
       <td><b><%= p.org_name %></b><div class="muted small">now: <%= p.plan_status %></div></td>
       <td><%= PLANS[p.plan] ? PLANS[p.plan].name : p.plan %></td>
-      <td class="right">$<%= Number(p.amount).toFixed(2) %></td>
+      <td class="right"><%= inr(p.amount) %></td>
       <td><%= p.reference || '—' %></td>
       <td><%= p.submitter_name || '—' %><div class="muted small"><%= p.submitter_email || '' %></div></td>
       <td><a href="/superadmin/payments/<%= p.id %>/screenshot" target="_blank" rel="noopener">View</a></td>

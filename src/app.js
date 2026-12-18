@@ -62,7 +62,7 @@ app.use((req, res, next) => {
   res.locals.flash = req.session.flash || [];
   req.session.flash = undefined;
   Object.assign(res.locals, {
-    U, C, icon: require('./icons').icon, logo: require('./icons').logo, fmtDate: U.fmtDate, fmtBytes: U.fmtBytes, esc: U.esc, path: req.path, query: req.query,
+    U, C, icon: require('./icons').icon, logo: require('./icons').logo, fmtDate: U.fmtDate, fmtBytes: U.fmtBytes, inr: U.inr, esc: U.esc, path: req.path, query: req.query,
     // site photo for a project, or an illustration matching its type when none has been uploaded yet
     projectPhoto: (p) => {
       if (p && p.photo_name) return { url: `/projects/${p.id}/photo?v=${encodeURIComponent(p.photo_name.slice(0, 13))}`, uploaded: true };

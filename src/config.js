@@ -61,20 +61,20 @@ const config = {
 const superAdminEmails = () => String(process.env.SUPER_ADMIN_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
 const isSuperAdmin = (user) => !!user && !!user.email_verified && superAdminEmails().includes(String(user.email).toLowerCase());
 
-// ---------------------------------------------------------------- Plans
+// ---------------------------------------------------------------- Plans (prices in Indian rupees per month)
 const PLANS = {
-  solo: { key: 'solo', name: 'Solo', users: 1, projects: 3, storageMb: 2048, price: 19, blurb: '1 user, 3 projects' },
-  studio: { key: 'studio', name: 'Studio', users: 5, projects: 10, storageMb: 10240, price: 79, blurb: '5 users, 10 projects' },
-  professional: { key: 'professional', name: 'Professional', users: 15, projects: 30, storageMb: 51200, price: 199, blurb: '15 users, 30 projects' },
+  solo: { key: 'solo', name: 'Solo', users: 1, projects: 3, storageMb: 2048, price: 1499, blurb: '1 user, 3 projects' },
+  studio: { key: 'studio', name: 'Studio', users: 5, projects: 10, storageMb: 10240, price: 5999, blurb: '5 users, 10 projects' },
+  professional: { key: 'professional', name: 'Professional', users: 15, projects: 30, storageMb: 51200, price: 14999, blurb: '15 users, 30 projects' },
   enterprise: { key: 'enterprise', name: 'Enterprise', users: null, projects: null, storageMb: null, price: null, blurb: 'Custom users & projects' },
 };
 // Limits that apply while on trial before a plan is chosen
 const TRIAL_LIMITS = { users: 5, projects: 10, storageMb: 10240 };
 
 const ADDONS = {
-  users: { key: 'users', name: 'Extra users', unit: 1, label: '+1 user', price: 15 },
-  projects: { key: 'projects', name: 'Extra projects', unit: 5, label: '+5 projects', price: 25 },
-  storage: { key: 'storage', name: 'Extra storage', unit: 10240, label: '+10 GB storage', price: 10 },
+  users: { key: 'users', name: 'Extra users', unit: 1, label: '+1 user', price: 1199 },
+  projects: { key: 'projects', name: 'Extra projects', unit: 5, label: '+5 projects', price: 1999 },
+  storage: { key: 'storage', name: 'Extra storage', unit: 10240, label: '+10 GB storage', price: 799 },
 };
 
 // ---------------------------------------------------------------- Roles & permissions

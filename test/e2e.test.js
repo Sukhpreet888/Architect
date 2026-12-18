@@ -557,7 +557,7 @@ test('ARCHFLOW full flow', async (t) => {
     assert.match(r.text, /Pay by UPI/);
     assert.match(r.text, /src="\/static\/img\/upi-qr\.jpg"/);
     assert.match(r.text, /sukhpreet08@ptaxis/);
-    assert.match(r.text, /\$19\.00/);
+    assert.match(r.text, /₹1,499/);
     r = await boss.get('/static/img/upi-qr.jpg');
     assert.equal(r.status, 200);
     const upload = (name, body, ref = 'UTR4321') => {
@@ -574,7 +574,7 @@ test('ARCHFLOW full flow', async (t) => {
     r = await upload('paid.png', 'PNGDATA');
     assert.equal(r.location, '/billing/checkout?plan=solo');
     const pay = await db.get('SELECT * FROM plan_payments');
-    assert.deepEqual([pay.status, pay.plan, pay.amount, pay.reference, pay.org_id], ['pending', 'solo', 19, 'UTR4321', org.id]);
+    assert.deepEqual([pay.status, pay.plan, pay.amount, pay.reference, pay.org_id], ['pending', 'solo', 1499, 'UTR4321', org.id]);
     assert.ok((await emails("id > ? AND to_email = 'owner@archflow.test' AND subject LIKE 'UPI payment to approve:%'", b)).length, 'super admin emailed');
     assert.ok((await emails("id > ? AND subject LIKE 'We received your payment screenshot%'", b)).length, 'customer emailed');
     r = await boss.get('/billing/checkout?plan=solo');

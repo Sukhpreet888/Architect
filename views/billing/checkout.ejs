@@ -4,7 +4,7 @@
 <div class="card upi-card" id="pay-upi">
   <h2>Pay by UPI</h2>
   <% if (pending) { %>
-    <div class="flash success">Your payment of <b>$<%= Number(upiLast.amount).toFixed(2) %></b> for the <b><%= C.PLANS[upiLast.plan] ? C.PLANS[upiLast.plan].name : upiLast.plan %></b> plan was submitted on <%= fmtDate(upiLast.created_at.slice(0, 10)) %> and is <b>waiting for approval</b>. Your plan starts as soon as it is approved, and we will email you.</div>
+    <div class="flash success">Your payment of <b><%= inr(upiLast.amount) %></b> for the <b><%= C.PLANS[upiLast.plan] ? C.PLANS[upiLast.plan].name : upiLast.plan %></b> plan was submitted on <%= fmtDate(upiLast.created_at.slice(0, 10)) %> and is <b>waiting for approval</b>. Your plan starts as soon as it is approved, and we will email you.</div>
     <p class="muted small">UPI reference: <%= upiLast.reference || '—' %> · <a href="/billing/upi-payment/<%= upiLast.id %>/screenshot" target="_blank" rel="noopener">View your screenshot</a></p>
   <% } else { %>
     <% if (upiLast && upiLast.status === 'rejected') { %><div class="flash error">Your last payment (<%= fmtDate(upiLast.created_at.slice(0, 10)) %>) could not be approved<%= upiLast.note ? ': ' + upiLast.note.replace(/[.!?]*$/, '.') : '.' %> Please check and upload the screenshot again.</div><% } %>
@@ -17,7 +17,7 @@
       <div>
         <ol class="upi-steps">
           <li>Open any UPI app (Google Pay, PhonePe, Paytm, BHIM…) and scan the QR code.</li>
-          <li>Pay <b>$<%= Number(upiAmount).toFixed(2) %></b> for the <b><%= plan.name %></b> plan (1 month).</li>
+          <li>Pay <b><%= inr(upiAmount) %></b> for the <b><%= plan.name %></b> plan (1 month).</li>
           <li>Take a screenshot of the "payment successful" screen and upload it below.</li>
         </ol>
         <form method="post" action="/billing/upi-payment" enctype="multipart/form-data">
@@ -58,7 +58,7 @@
 <div class="card">
   <h2>Summary</h2>
   <table><tr><td>Plan</td><td class="right"><b><%= plan.name %></b></td></tr>
-  <tr><td>Price</td><td class="right"><%= plan.price ? '$' + plan.price + '/month' : 'Custom' %></td></tr>
+  <tr><td>Price</td><td class="right"><%= plan.price ? inr(plan.price) + '/month' : 'Custom' %></td></tr>
   <tr><td>Users in use</td><td class="right"><%= usage.users %><%= plan.users ? ' / ' + plan.users : '' %></td></tr>
   <tr><td>Active projects</td><td class="right"><%= usage.projects %><%= plan.projects ? ' / ' + plan.projects : '' %></td></tr>
   <tr><td>First charge</td><td class="right"><%= sub.onTrial && !sub.expired ? fmtDate(org.trial_ends_at) + ' (end of trial)' : 'Today' %></td></tr></table>
