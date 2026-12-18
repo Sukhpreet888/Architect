@@ -679,6 +679,37 @@ test('ARCHFLOW full flow', async (t) => {
     U.setToday(null);
   });
 
+  await t.test('super admin cannot reset the password by email; can change it while signed in', async () => {
+    const anon = client();
+    let b = await lastId();
+    await anon.post('/forgot', { email: 'owner@archflow.test' });
+    assert.equal((await emails("id > ? AND to_email = 'owner@archflow.test' AND subject LIKE '%password%'", b)).length, 0, 'no reset email for the super admin');
+    assert.equal((await db.get("SELECT reset_token FROM users WHERE email = 'owner@archflow.test'")).reset_token, null);
+    await anon.post('/forgot', { email: 'early@upi.test' });
+    assert.ok((await emails("id > ? AND to_email = 'early@upi.test' AND subject LIKE '%password%'", b)).length, 'other users can still reset');
+    // an old reset link for a super admin no longer works
+    await db.run("UPDATE users SET reset_token = 'sa-old-token', reset_expires = '2999-01-01 00:00:00' WHERE email = 'owner@archflow.test'");
+    let r = await anon.get('/reset/sa-old-token');
+    assert.equal(r.location, '/forgot');
+    r = await anon.post('/reset/sa-old-token', { password: 'hijacked123' });
+    assert.equal(r.location, '/forgot');
+    assert.equal((await anon.post('/login', { email: 'owner@archflow.test', password: 'hijacked123' })).status, 401);
+    // change password while signed in (current password required)
+    r = await owner.get('/account/password');
+    assert.equal(r.status, 200);
+    r = await owner.post('/account/password', { current_password: 'wrong', password: 'newpass123', confirm: 'newpass123' });
+    assert.equal(r.status, 422);
+    r = await owner.post('/account/password', { current_password: 'password123', password: 'newpass123', confirm: 'newpass124' });
+    assert.equal(r.status, 422);
+    r = await owner.post('/account/password', { current_password: 'password123', password: 'newpass123', confirm: 'newpass123' });
+    assert.equal(r.location, '/dashboard');
+    const fresh = client();
+    assert.equal((await fresh.post('/login', { email: 'owner@archflow.test', password: 'password123' })).status, 401, 'old password rejected');
+    r = await fresh.post('/login', { email: 'owner@archflow.test', password: 'newpass123' });
+    assert.equal(r.status, 302);
+    assert.equal((await fresh.get('/superadmin/payments')).status, 200);
+  });
+
   await t.test('every notification is an email', async () => {
     const total = (await db.get('SELECT COUNT(*) c FROM email_log')).c;
     assert.ok(total > 50, `emails logged: ${total}`);
