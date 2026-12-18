@@ -105,17 +105,17 @@ test('ARCHFLOW full flow', async (t) => {
     assert.equal((await db.get('SELECT role FROM memberships WHERE user_id = ?', S.adminId)).role, 'admin');
     r = await admin.get('/dashboard');
     assert.equal(r.status, 200, 'not forced to the plan page during the trial');
-    assert.match(r.text, /no card needed until/);
-    // choose a plan during the trial WITHOUT a card
+    assert.match(r.text, /nothing to pay until/);
+    // choose a plan during the trial: nothing to pay, no card form anywhere
     r = await admin.post('/billing/checkout', { plan: 'studio', onboarding: '1' });
     assert.equal(r.location, '/dashboard');
     let o = await db.get('SELECT plan, card_last4, plan_status FROM orgs');
     assert.deepEqual([o.plan, o.card_last4, o.plan_status], ['studio', null, 'trial']);
-    // a card is optional during the trial, but if one is entered it is verified (declined card -> retry)
-    r = await admin.post('/billing/checkout', { plan: 'studio', onboarding: '1', card_number: '4000000000000002', card_expiry: '12/30', card_cvc: '123' });
-    assert.equal(r.location, '/onboarding/plan');
-    assert.equal((await db.get('SELECT card_last4 FROM orgs')).card_last4, null);
-    assert.ok((await emails("subject = 'Subscription payment failed'")).length);
+    for (const page of ['/billing/checkout?plan=studio', '/billing']) {
+      r = await admin.get(page);
+      assert.doesNotMatch(r.text, /card_number|Card number|CVC/, `no card payment on ${page}`);
+    }
+    assert.equal((await admin.post('/billing/payment-method', {})).status, 404, 'card route removed');
     r = await admin.get('/dashboard');
     assert.equal(r.status, 200);
     assert.match(r.text, /Organisation dashboard/);
@@ -498,51 +498,72 @@ test('ARCHFLOW full flow', async (t) => {
     assert.ok(!await db.get("SELECT 1 FROM tasks WHERE title = 'late'"), 'archived project is read-only');
   });
 
-  await t.test('billing: card asked only when trial ends, add-on, renewal, failed renewal -> read-only', async () => {
+  const owner = client(); // platform super admin (SUPER_ADMIN_EMAILS)
+  await t.test('billing: UPI only — trial end, approval, add-on, early renewal, renewal due -> read-only', async () => {
+    await signup(owner, 'Platform Owner', 'owner@archflow.test');
     const org = await db.get('SELECT * FROM orgs');
-    assert.equal(org.card_last4, null, 'whole trial used without a card');
-    // 3 days before the end: email asking for card details
+    assert.equal(org.card_last4, null);
+    // 3 days before the end: email asking for the UPI payment
     U.setToday(U.addDays(org.trial_ends_at, -3)); let b = await lastId(); await runReminders();
-    assert.ok((await emails("id > ? AND subject LIKE '%trial ends in 3 days — add your card details%'", b)).length);
-    // trial over, still no card: workspace becomes read-only, admin is sent to add a card
+    const rem = await emails("id > ? AND subject LIKE '%trial ends in 3 days — pay by UPI%'", b);
+    assert.ok(rem.length && rem[0].body_html.includes('/billing/checkout?plan=studio'));
+    // trial over: workspace becomes read-only, admin is sent to the UPI payment page
     U.setToday(U.addDays(org.trial_ends_at, 1)); b = await lastId(); await runReminders();
     assert.equal((await db.get('SELECT plan_status FROM orgs')).plan_status, 'trial');
-    assert.ok((await emails("id > ? AND subject LIKE '%trial has ended — add your card%'", b)).length);
+    assert.ok((await emails("id > ? AND subject LIKE '%trial has ended — pay by UPI%'", b)).length);
     let r = await admin.get('/dashboard');
-    assert.equal(r.location, '/billing/checkout?plan=studio', 'admin asked for card once trial ends');
+    assert.equal(r.location, '/billing/checkout?plan=studio', 'admin sent to pay once trial ends');
+    r = await admin.get('/billing/checkout?plan=studio');
+    assert.match(r.text, /Pay by UPI/);
+    assert.match(r.text, /₹5,999/);
+    assert.doesNotMatch(r.text, /card_number|Card number/);
     r = await pm.post(`/projects/${S.pid2}/tasks`, { title: 'blocked' });
-    assert.equal(r.location, '/billing', 'read-only for everyone until a card is added');
+    assert.equal(r.location, '/billing', 'read-only for everyone until a payment is approved');
     r = await admin.post('/billing/checkout', { plan: 'studio' });
-    assert.equal((await db.get('SELECT plan_status FROM orgs')).plan_status, 'trial', 'card required after trial');
-    b = await lastId();
-    r = await admin.post('/billing/checkout', { plan: 'studio', card_number: '4242424242424242', card_expiry: '12/30', card_cvc: '123' });
-    assert.equal(r.location, '/billing');
+    assert.equal((await db.get('SELECT plan_status FROM orgs')).plan_status, 'trial', 'a plan cannot start after the trial without payment');
+    r = await admin.get('/billing/checkout?plan=enterprise');
+    assert.match(r.text, /sales@archflow\.app/, 'custom-priced plan: contact sales');
+    const pay = async (plan, name) => {
+      const fd = new FormData(); fd.append('plan', plan); fd.append('screenshot', new Blob(['PNG']), name);
+      await admin.post('/billing/upi-payment', null, { multipart: fd });
+      const p = await db.get("SELECT * FROM plan_payments WHERE status = 'pending' ORDER BY id DESC LIMIT 1");
+      await owner.post(`/superadmin/payments/${p.id}/approve`, {});
+      return p;
+    };
+    const p1 = await pay('studio', 'studio.png');
+    assert.equal(p1.amount, 5999);
     const after = await db.get('SELECT * FROM orgs');
-    assert.equal(after.plan_status, 'active');
-    assert.equal(after.card_last4, '4242');
-    assert.ok((await emails("id > ? AND subject LIKE 'Receipt:%'", b)).length, 'first month charged');
+    assert.deepEqual([after.plan_status, after.next_billing_date], ['active', U.addDays(U.today(), 30)]);
     r = await admin.get('/dashboard');
     assert.equal(r.status, 200);
-    // add-on applies new limits
+    // add-on applies new limits now and is included in the next UPI payment
     r = await admin.post('/billing/addon', { addon: 'users', qty: '2' });
     assert.equal((await db.get('SELECT extra_users FROM orgs')).extra_users, 2);
     r = await admin.post('/org/invite', { email: 'six@studio.test', role: 'architect' });
     assert.ok(await db.get("SELECT 1 FROM invites WHERE email = 'six@studio.test'"), 'new limit applied');
+    // renewal reminder asks for the UPI payment; paying early keeps the remaining days
     U.setToday(U.addDays(after.next_billing_date, -2)); b = await lastId(); await runReminders();
-    assert.ok((await emails("id > ? AND subject LIKE '%renews on%'", b)).length);
-    // make the card fail on renewal
-    await db.run("UPDATE orgs SET card_last4 = '0002'");
+    const ren = await emails("id > ? AND subject LIKE '%renews on%'", b);
+    assert.ok(ren.length && ren[0].body_html.includes('Pay by UPI'));
+    const p2 = await pay('studio', 'renew.png');
+    assert.equal(p2.amount, 5999 + 2 * 1199, 'add-ons included');
+    const renewed = await db.get('SELECT * FROM orgs');
+    assert.deepEqual([renewed.plan_status, renewed.next_billing_date], ['active', U.addDays(after.next_billing_date, 30)]);
     U.setToday(after.next_billing_date); await runReminders();
+    assert.equal((await db.get('SELECT plan_status FROM orgs')).plan_status, 'active', 'paid in advance');
+    // next billing date without a payment: paused until the next UPI payment is approved
+    U.setToday(renewed.next_billing_date); await runReminders();
     assert.equal((await db.get('SELECT plan_status FROM orgs')).plan_status, 'past_due');
     r = await pm.post(`/projects/${S.pid2}/tasks`, { title: 'blocked' });
-    assert.equal(r.location, '/billing', 'read-only when payment fails');
-    r = await admin.post('/billing/payment-method', { card_number: '4242424242424242', card_expiry: '12/30', card_cvc: '123' });
+    assert.equal(r.location, '/billing', 'read-only when payment is due');
+    r = await admin.get('/dashboard');
+    assert.equal(r.location, '/billing/checkout?plan=studio');
+    await pay('studio', 'renew2.png');
     assert.equal((await db.get('SELECT plan_status FROM orgs')).plan_status, 'active');
     U.setToday(null);
   });
 
   await t.test('UPI payment after the trial: QR, screenshot upload, super admin approval, renewal', async () => {
-    const owner = client(); await signup(owner, 'Platform Owner', 'owner@archflow.test');
     const boss = client(); await signup(boss, 'Ravi Boss', 'ravi@upi.test');
     let r = await boss.post('/onboarding/workspace', { name: 'Ravi Designs', currency: 'INR', area_unit: 'sqft', billing_email: 'ravi@upi.test' });
     const org = await db.get("SELECT * FROM orgs WHERE name = 'Ravi Designs'");
@@ -568,12 +589,12 @@ test('ARCHFLOW full flow', async (t) => {
     // screenshot is required, and only images / PDF are accepted
     await upload(null);
     await upload('notes.exe', 'MZ');
-    assert.equal((await db.get('SELECT COUNT(*) c FROM plan_payments')).c, 0);
+    assert.equal((await db.get('SELECT COUNT(*) c FROM plan_payments WHERE org_id = ?', org.id)).c, 0);
     // submit: waits for approval, workspace stays read-only
     let b = await lastId();
     r = await upload('paid.png', 'PNGDATA');
     assert.equal(r.location, '/billing/checkout?plan=solo');
-    const pay = await db.get('SELECT * FROM plan_payments');
+    const pay = await db.get('SELECT * FROM plan_payments WHERE org_id = ?', org.id);
     assert.deepEqual([pay.status, pay.plan, pay.amount, pay.reference, pay.org_id], ['pending', 'solo', 1499, 'UTR4321', org.id]);
     assert.ok((await emails("id > ? AND to_email = 'owner@archflow.test' AND subject LIKE 'UPI payment to approve:%'", b)).length, 'super admin emailed');
     assert.ok((await emails("id > ? AND subject LIKE 'We received your payment screenshot%'", b)).length, 'customer emailed');
@@ -582,7 +603,7 @@ test('ARCHFLOW full flow', async (t) => {
     r = await boss.get('/dashboard');
     assert.equal(r.location, '/billing/plans', 'still inactive until approved');
     await upload('again.png', 'PNG');
-    assert.equal((await db.get('SELECT COUNT(*) c FROM plan_payments')).c, 1, 'one pending payment at a time');
+    assert.equal((await db.get('SELECT COUNT(*) c FROM plan_payments WHERE org_id = ?', org.id)).c, 1, 'one pending payment at a time');
     // only super admins can review
     assert.equal((await boss.get('/superadmin/payments')).status, 404);
     assert.equal((await admin.get('/superadmin/payments')).status, 404);
@@ -612,7 +633,7 @@ test('ARCHFLOW full flow', async (t) => {
     assert.equal(r.status, 200, 'workspace unlocked');
     r = await owner.post(`/superadmin/payments/${pay2.id}/approve`, {});
     assert.equal((await db.get("SELECT COUNT(*) c FROM billing_events WHERE org_id = ? AND description LIKE '%UPI payment approved%'", org.id)).c, 1, 'approved once');
-    // next month: no card on file -> payment due, workspace paused, QR shown again
+    // next month: payment due, workspace paused, QR shown again
     U.setToday(o.next_billing_date); await runReminders();
     o = await db.get('SELECT * FROM orgs WHERE id = ?', org.id);
     assert.equal(o.plan_status, 'past_due');
