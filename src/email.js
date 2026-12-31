@@ -48,8 +48,13 @@ function toText({ title, intro, rows = [], cta, code }) {
 async function send(msg) {
   const recipients = [...new Set([].concat(msg.to || []).filter(Boolean).map((e) => String(e).trim().toLowerCase()))];
   if (!recipients.length) return [];
-  const html = layout({ title: msg.title || msg.subject, ...msg });
-  const text = toText({ title: msg.title || msg.subject, ...msg });
+  let html = layout({ title: msg.title || msg.subject, ...msg });
+  let text = toText({ title: msg.title || msg.subject, ...msg });
+  if (msg.orgId) {
+    const org = await db.get('SELECT custom_domain, domain_status FROM orgs WHERE id = ?', msg.orgId);
+    const base = require('./domains').baseUrlFor(org);
+    if (base !== config.appUrl) { html = html.split(config.appUrl).join(base); text = text.split(config.appUrl).join(base); }
+  }
   const t = getTransport();
   const ids = [];
   for (const to of recipients) {

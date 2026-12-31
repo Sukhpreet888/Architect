@@ -105,10 +105,22 @@ async function subscriptionJobs() {
   return sent;
 }
 
+/** Re-check custom domains still waiting for DNS (added in the last 14 days); email admins when one goes live. */
+async function domainJobs() {
+  const D = require('./domains');
+  if (!D.configured()) return 0;
+  let sent = 0;
+  for (const org of await db.all("SELECT * FROM orgs WHERE domain_status = 'pending' AND domain_added_at >= ?", new Date(Date.now() - 14 * 864e5).toISOString())) {
+    const fresh = await D.check(org);
+    if (fresh.domain_status === 'active') { D.clearCache(); await N.domainActive(fresh); sent += 1; }
+  }
+  return sent;
+}
+
 async function runReminders() {
   const out = {
     invoices: await invoiceReminders(), tasks: await taskReminders(), approvals: await approvalReminders(),
-    siteVisits: await siteVisitReminders(), subscriptions: await subscriptionJobs(),
+    siteVisits: await siteVisitReminders(), subscriptions: await subscriptionJobs(), domains: await domainJobs(),
   };
   out.total = Object.values(out).reduce((a, b) => a + b, 0);
   return out;

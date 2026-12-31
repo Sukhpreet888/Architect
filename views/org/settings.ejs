@@ -15,4 +15,43 @@
   <p class="muted small">All notifications and reminders are delivered by <b>email only</b>: verification, invitations, task assignment & due/overdue reminders, approval requests & pending-review reminders, invoices & payment reminders (3 days before, on due date, 3/7/15 days after), payment receipts, budget & reorder alerts, site-visit reminders, trial & billing notices.</p>
   <p><button class="btn">Save</button></p>
 </form></div>
+
+<div class="card" style="max-width:760px;margin-top:16px" id="domain">
+<% const domainForm = (label, placeholder) => { %>
+  <form method="post" action="/org/domain">
+    <label>Domain <span class="muted">(a subdomain you own, without https://)</span></label>
+    <div class="row" style="align-items:flex-end">
+      <div><input name="domain" placeholder="<%= placeholder %>" required autocomplete="off" spellcheck="false"></div>
+      <div style="flex:0"><button class="btn" style="white-space:nowrap"><%= label %></button></div>
+    </div>
+  </form>
+<% } %>
+<% if (!o.custom_domain) { %>
+  <h2>Custom domain</h2>
+  <p class="muted small">Let your team and clients open ARCHFLOW at your own address, e.g. <b>projects.<%= (o.website || 'yourfirm.com').replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0] %></b>. Sign-in, email links and invoices will use this domain. Your workspace stays available at <%= platformHost %> too.</p>
+  <% if (!domainsOn) { %><div class="flash error">Custom domains are not switched on for ARCHFLOW yet. Please contact support.</div><% } %>
+  <% domainForm('Add domain', 'projects.yourfirm.com') %>
+  <p class="muted small">After adding, you'll get one DNS record to create at your domain provider (GoDaddy, Hostinger, Cloudflare…). We check it automatically and switch the domain on once it is found.</p>
+<% } else if (o.domain_status === 'active') { %>
+  <div class="head" style="margin:0 0 8px"><h2 style="margin:0">Custom domain</h2><span class="badge b-green">Active</span></div>
+  <p><a href="https://<%= o.custom_domain %>/login" target="_blank" rel="noopener" style="font-size:16px"><b>https://<%= o.custom_domain %></b></a> <span class="muted small">· connected <%= fmtDate(String(o.domain_verified_at || o.domain_added_at).slice(0, 10)) %> · HTTPS secured</span></p>
+  <div class="flash success">Your team and clients can now sign in at <%= o.custom_domain %>. Emails, invitations and invoice links use this address.</div>
+<% } else { %>
+  <div class="head" style="margin:0 0 8px"><h2 style="margin:0">Custom domain</h2><span class="badge b-amber">Waiting for DNS</span></div>
+  <p><b style="font-size:16px"><%= o.custom_domain %></b> <span class="muted small">· added <%= fmtDate(String(o.domain_added_at).slice(0, 10)) %><%= addedBy ? ' by ' + addedBy.name : '' %></span></p>
+  <div class="flash" style="background:#fff8e6;border-color:#f3d48a;color:#7a5200">Create <%= records.length > 1 ? 'these records' : 'this record' %> at your domain provider, then click <b>Check now</b>. DNS changes can take from a few minutes up to 24 hours.</div>
+  <div class="tablewrap"><table>
+    <tr><th>Type</th><th>Name / Host</th><th>Value / Points to</th><th>TTL</th></tr>
+    <% records.forEach(r => { %><tr><td><b><%= r.type %></b></td><td><code><%= r.name %></code></td>
+      <td><code style="word-break:break-all"><%= r.value %></code> <a href="#" class="small" onclick="navigator.clipboard && navigator.clipboard.writeText(<%= JSON.stringify(r.value) %>); this.textContent = 'Copied'; return false;">Copy</a></td><td>Auto / 3600</td></tr><% }) %>
+  </table></div>
+  <p class="muted small" style="margin-top:10px"><%= o.domain_checked_at ? 'Last checked ' + fmtDate(String(o.domain_checked_at).slice(0, 10)) + ' ' + String(o.domain_checked_at).slice(11, 16) + ' UTC: ' + (o.domain_note || 'record not found yet.') : 'Not checked yet.' %> The HTTPS certificate is issued automatically once the record is found.</p>
+  <form method="post" action="/org/domain/check" style="display:inline"><button class="btn">Check now</button></form>
+<% } %>
+<% if (o.custom_domain) { %>
+  <details style="display:inline-block;vertical-align:top;margin:0 6px"><summary class="btn grey" style="list-style:none;display:inline-flex">Change domain</summary>
+    <div style="margin-top:10px;min-width:420px"><% domainForm('Use this domain', 'projects.yourfirm.com') %></div></details>
+  <form method="post" action="/org/domain/remove" style="display:inline" data-confirm="Remove <%= o.custom_domain %>? It will stop opening your workspace."><button class="btn red">Remove domain</button></form>
+<% } %>
+</div>
 <%- include('../partials/foot') %>

@@ -28,3 +28,13 @@ CREATE TABLE IF NOT EXISTS archflow.plan_payments (
 );
 ALTER TABLE archflow.plan_payments ENABLE ROW LEVEL SECURITY;
 CREATE INDEX IF NOT EXISTS ix_plan_payments_org ON archflow.plan_payments(org_id);
+-- 2026-12: custom domain per organisation (e.g. projects.yourfirm.com)
+ALTER TABLE archflow.orgs ADD COLUMN IF NOT EXISTS custom_domain TEXT;
+ALTER TABLE archflow.orgs ADD COLUMN IF NOT EXISTS domain_status TEXT;
+ALTER TABLE archflow.orgs ADD COLUMN IF NOT EXISTS domain_records TEXT;
+ALTER TABLE archflow.orgs ADD COLUMN IF NOT EXISTS domain_note TEXT;
+ALTER TABLE archflow.orgs ADD COLUMN IF NOT EXISTS domain_added_at TEXT;
+ALTER TABLE archflow.orgs ADD COLUMN IF NOT EXISTS domain_added_by INTEGER;
+ALTER TABLE archflow.orgs ADD COLUMN IF NOT EXISTS domain_checked_at TEXT;
+ALTER TABLE archflow.orgs ADD COLUMN IF NOT EXISTS domain_verified_at TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS ux_orgs_custom_domain ON archflow.orgs(custom_domain);

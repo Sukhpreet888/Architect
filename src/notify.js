@@ -95,6 +95,12 @@ const upiDecision = async (org, payment) => {
     cta: approved ? { label: 'Open your dashboard', url: url('/dashboard') } : { label: 'Upload again', url: url(`/billing/checkout?plan=${payment.plan}&pay=1`) },
   });
 };
+const domainActive = async (org) => await send({
+  to: await S.emailsForRoles(org.id, ['admin']), orgId: org.id, category: 'account',
+  subject: `Your custom domain ${org.custom_domain} is live`, title: 'Custom domain connected',
+  intro: `${org.custom_domain} now opens your ${org.name} workspace, secured with HTTPS. Share it with your team and clients — emails, invitations and invoice links now use this address.`,
+  cta: { label: `Open ${org.custom_domain}`, url: `https://${org.custom_domain}/login` },
+});
 const trialReminder = async (org, daysLeft) => {
   const payUrl = url(org.plan ? `/billing/checkout?plan=${org.plan}` : '/billing/plans');
   return await send({
@@ -303,7 +309,7 @@ const siteVisitScheduled = async (visit, project, reminder) => {
 
 module.exports = {
   verification, passwordReset, workspaceCreated, invite, roleChanged, subscriptionActivated, paymentFailed, billingReceipt, upiSubmitted, upiDecision,
-  trialReminder, renewalReminder, usageLimitReached, projectCreated, phaseCompleted, projectClosed, taskAssigned, taskUpdated,
+  domainActive, trialReminder, renewalReminder, usageLimitReached, projectCreated, phaseCompleted, projectClosed, taskAssigned, taskUpdated,
   taskDueReminder, approvalRequested, approvalDecision, approvalFinal, approvalPendingReminder, documentVersion,
   invoiceIssued, invoiceReminder, paymentReceived, expenditureSubmitted, expenditureDecided, budgetAlert, reorderAlert, siteVisitScheduled,
 };

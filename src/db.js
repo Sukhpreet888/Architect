@@ -94,7 +94,9 @@ function ready() {
       const m = await driver.query(`SELECT 1 FROM information_schema.columns
         WHERE table_schema = 'archflow' AND table_name = 'users' AND column_name = 'verify_sent_at'`, []);
       const p = await driver.query("SELECT to_regclass('archflow.plan_payments') AS t", []);
-      if (!m.rows.length || !p.rows[0] || !p.rows[0].t) await driver.exec(MIGRATIONS);
+      const d = await driver.query(`SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'archflow' AND table_name = 'orgs' AND column_name = 'domain_verified_at'`, []);
+      if (!m.rows.length || !p.rows[0] || !p.rows[0].t || !d.rows.length) await driver.exec(MIGRATIONS);
     })().catch((e) => { readyPromise = null; throw e; });
   }
   return readyPromise;
