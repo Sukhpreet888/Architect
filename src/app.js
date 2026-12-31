@@ -79,8 +79,15 @@ app.use((req, res, next) => {
       const text = label || String(st || '').replace(/_/g, ' ');
       return `<span class="badge${cls ? ` b-${cls}` : ''}">${U.esc(text.charAt(0).toUpperCase() + text.slice(1))}</span>`;
     },
-    title: 'ARCHFLOW', user: null, isSuperAdmin: false, org: null, role: null, can: () => false, sub: null,
+    title: 'ARCHFLOW', domainOrg: null, user: null, isSuperAdmin: false, org: null, role: null, can: () => false, sub: null,
   });
+  next();
+});
+
+// requests on an organisation's own domain (e.g. projects.yourfirm.com) open that organisation
+app.use(async (req, res, next) => {
+  req.domainOrg = await require('./domains').orgForHost(req.hostname);
+  res.locals.domainOrg = req.domainOrg;
   next();
 });
 
@@ -93,7 +100,8 @@ app.use(async (req, res, next) => {
   req.user = user; res.locals.user = user;
   res.locals.isSuperAdmin = C.isSuperAdmin(user);
   if (res.locals.isSuperAdmin) return next(); // the platform super admin works outside every workspace and plan
-  let m = req.session.orgId && await db.get('SELECT * FROM memberships WHERE user_id = ? AND org_id = ? AND active = 1', uid, req.session.orgId);
+  let m = req.domainOrg && await db.get('SELECT * FROM memberships WHERE user_id = ? AND org_id = ? AND active = 1', uid, req.domainOrg.id);
+  if (!m) m = req.session.orgId && await db.get('SELECT * FROM memberships WHERE user_id = ? AND org_id = ? AND active = 1', uid, req.session.orgId);
   if (!m) m = await db.get('SELECT * FROM memberships WHERE user_id = ? AND active = 1 ORDER BY id LIMIT 1', uid);
   if (m) {
     req.session.orgId = m.org_id;

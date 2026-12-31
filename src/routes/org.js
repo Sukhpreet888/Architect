@@ -3,14 +3,54 @@ const router = require('express').Router();
 const db = require('../db');
 const N = require('../notify');
 const S = require('../services');
-const { ROLES } = require('../config');
+const { ROLES, config } = require('../config');
+const D = require('../domains');
 const { requireOrg, perm, httpError } = require('../mw');
 const { token, isEmail, parseTemplate, int } = require('../util');
 
 router.use('/org', requireOrg);
 
 // ---- organisation profile & preferences
-router.get('/org/settings', perm('org_manage'), (req, res) => res.render('org/settings', { title: 'Organisation profile & preferences' }));
+router.get('/org/settings', perm('org_manage'), async (req, res) => {
+  let org = req.org;
+  // a domain waiting for DNS is re-checked when the page is opened (at most every 30 seconds)
+  if (org.domain_status === 'pending' && D.configured() && (!org.domain_checked_at || Date.parse(org.domain_checked_at) < Date.now() - 30000)) {
+    org = await D.check(org);
+    if (org.domain_status === 'active') { D.clearCache(); await N.domainActive(org); }
+  }
+  const addedBy = org.domain_added_by ? await db.get('SELECT name FROM users WHERE id = ?', org.domain_added_by) : null;
+  res.render('org/settings', {
+    title: 'Organisation profile & preferences', o: org, addedBy, domainsOn: D.configured(),
+    records: org.domain_records ? JSON.parse(org.domain_records) : [], platformHost: new URL(config.appUrl).hostname,
+  });
+});
+
+// ---- custom domain
+router.post('/org/domain', perm('org_manage'), async (req, res) => {
+  const r = await D.connect(req.org, req.body.domain, req.user.id);
+  if (!r.ok) req.flash('error', r.error);
+  else if (r.org.domain_status === 'active') { D.clearCache(); await N.domainActive(r.org); req.flash('success', `${r.org.custom_domain} is connected and live.`); }
+  else req.flash('success', `${r.org.custom_domain} added. Now create the DNS record shown below.`);
+  res.redirect('/org/settings#domain');
+});
+router.post('/org/domain/check', perm('org_manage'), async (req, res) => {
+  if (!req.org.custom_domain) return res.redirect('/org/settings#domain');
+  const was = req.org.domain_status;
+  const org = await D.check(req.org);
+  if (org.domain_status === 'active') {
+    D.clearCache();
+    if (was !== 'active') await N.domainActive(org);
+    req.flash('success', `${org.custom_domain} is live.`);
+  } else req.flash('error', org.domain_note || 'The DNS record was not found yet. DNS changes can take up to 24 hours.');
+  res.redirect('/org/settings#domain');
+});
+router.post('/org/domain/remove', perm('org_manage'), async (req, res) => {
+  const name = req.org.custom_domain;
+  const r = await D.disconnect(req.org);
+  D.clearCache();
+  if (!r.ok) req.flash('error', r.error); else req.flash('success', `${name} removed. Your workspace is still available at ${new URL(config.appUrl).hostname}.`);
+  res.redirect('/org/settings#domain');
+});
 router.post('/org/settings', perm('org_manage'), async (req, res) => {
   const b = req.body;
   if (!String(b.name || '').trim()) { req.flash('error', 'Name is required.'); return res.redirect('/org/settings'); }

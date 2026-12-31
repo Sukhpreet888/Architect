@@ -66,6 +66,18 @@ reminder is sent once, and missed runs catch up without spamming.
 | Invoice issued; reminders **3 days before, on due date, 3 / 7 / 15 days after**; payment received (stops reminders) | client + project team |
 | Expenditure awaiting approval / decided; budget at 80% / 100%; material at reorder level; site visit scheduled & day-before reminder | approvers, PM, site engineers, inspector |
 
+## Custom domains per organisation
+
+An organisation admin can connect their own subdomain (e.g. `projects.yourfirm.com`) under
+**Organisation setup → Organisation profile → Custom domain**. ARCHFLOW registers it on this Vercel project,
+shows the one DNS record to create (CNAME to `cname.vercel-dns.com`, or an A record for a root domain), and switches
+it on when the record is found (Check now, on opening the page, or by the daily cron). Vercel issues HTTPS automatically.
+Once live: the domain opens that organisation's sign-in page, members land in that organisation, and that
+organisation's emails, invitations and invoice links use the domain. A domain belongs to one organisation only.
+
+Needs three environment variables: `VERCEL_TOKEN` (a Vercel access token for the team), `VERCEL_PROJECT_ID`, and
+`VERCEL_TEAM_ID`. Without them the section shows "not switched on yet".
+
 ## Notes
 
 - **Platform super admin** (emails in `SUPER_ADMIN_EMAILS`, verified): not part of any workspace or plan. Signing in opens the console at `/superadmin`: overview, all organisations (extend trial, activate any plan for N months incl. Enterprise, suspend, change member roles / remove access), all users & architects (search, role filter, mark email verified) and UPI payment approval. Super admins cannot reset their password by email.

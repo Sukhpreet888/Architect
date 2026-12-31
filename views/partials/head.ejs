@@ -98,7 +98,7 @@
     <div class="content">
 <% } else { %>
 <div class="auth">
-  <a class="brand" href="/"><%- logo() %> archflow</a>
+  <a class="brand" href="/"><%- logo() %> <% if (domainOrg) { %><%= domainOrg.name %><% } else { %>archflow<% } %></a>
 <% } %>
 <% flash.forEach(f => { %><div class="flash <%= f.type %>"><%= f.msg %></div><% }) %>
 <% if (locals.errors && errors.length) { %><div class="errors"><ul><% errors.forEach(e => { %><li><%= e %></li><% }) %></ul></div><% } %>

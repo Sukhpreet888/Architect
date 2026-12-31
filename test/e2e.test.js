@@ -30,8 +30,9 @@ test.after(async () => { server.close(); U.setToday(null); await db.end(); });
 
 function client() {
   const jar = new Map();
-  async function req(method, url, body, { multipart, json } = {}) {
+  async function req(method, url, body, { multipart, json, host } = {}) {
     const headers = { cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') };
+    if (host) headers['x-forwarded-host'] = host; // simulate a request on an organisation's custom domain
     let payload;
     if (multipart) payload = multipart;
     else if (json) { headers['content-type'] = 'application/json'; headers.accept = 'application/json'; payload = JSON.stringify(json); }
@@ -46,7 +47,7 @@ function client() {
     const text = res.headers.get('content-type')?.includes('text') || res.headers.get('content-type')?.includes('json') ? await res.text() : Buffer.from(await res.arrayBuffer());
     return { status: res.status, location: res.headers.get('location'), text, type: res.headers.get('content-type') };
   }
-  return { get: (u) => req('GET', u), post: (u, b, o) => req('POST', u, b, o) };
+  return { get: (u, o) => req('GET', u, null, o), post: (u, b, o) => req('POST', u, b, o) };
 }
 const emails = async (where = '1=1', ...a) => await db.all(`SELECT * FROM email_log WHERE ${where} ORDER BY id`, ...a);
 const lastId = async () => ((await db.get('SELECT MAX(id) m FROM email_log')).m || 0);
@@ -774,6 +775,91 @@ test('ARCHFLOW full flow', async (t) => {
     const nv = await db.get("SELECT id FROM users WHERE email = 'unverified@x.test'");
     await owner.post(`/superadmin/users/${nv.id}/verify`, {});
     assert.equal((await db.get('SELECT email_verified FROM users WHERE id = ?', nv.id)).email_verified, 1);
+  });
+
+  await t.test('custom domain per organisation: add, DNS check, live on its own domain, remove', async () => {
+    const D = require('../src/domains');
+    const cfg = require('../src/config').config;
+    // helpers
+    assert.deepEqual(D.normalise('https://Projects.InstaArch.com/login'), { domain: 'projects.instaarch.com' });
+    assert.ok(D.normalise('not a domain').error);
+    assert.ok(D.normalise('studio.vercel.app').error);
+    assert.equal(D.isApex('instaarch.com'), true);
+    assert.equal(D.isApex('instaarch.co.in'), true);
+    assert.equal(D.isApex('projects.instaarch.co.in'), false);
+    assert.equal(D.hostLabel('projects.instaarch.co.in'), 'projects');
+    assert.equal(D.hostLabel('a.b.instaarch.com'), 'a.b');
+    assert.deepEqual(D.recordsFor('instaarch.com', {}, null), [{ type: 'A', name: '@', value: '76.76.21.21' }]);
+    // not switched on yet (no Vercel token): nothing changes
+    let r = await admin.post('/org/domain', { domain: 'projects.studio.test' });
+    assert.equal((await db.get('SELECT custom_domain FROM orgs WHERE id = ?', S.orgId)).custom_domain, null);
+    // switch on with a stubbed Vercel API
+    const saved = { ...cfg.vercel }; const realApi = { ...D.api };
+    Object.assign(cfg.vercel, { token: 'test-token', projectId: 'prj_test', teamId: 'team_test' });
+    const st = { misconfigured: true, calls: [] };
+    Object.assign(D.api, {
+      add: async (d) => { st.calls.push(['add', d]); return { ok: true, status: 200, json: { name: d, verified: true } }; },
+      get: async (d) => { st.calls.push(['get', d]); return { ok: true, status: 200, json: { name: d, verified: true } }; },
+      verify: async () => ({ ok: true, status: 200, json: { verified: true } }),
+      config: async () => ({ ok: true, status: 200, json: { misconfigured: st.misconfigured } }),
+      remove: async (d) => { st.calls.push(['remove', d]); return { ok: true, status: 200, json: {} }; },
+    });
+    try {
+      // only admins can manage it
+      assert.equal((await pm.post('/org/domain', { domain: 'projects.studio.test' })).status, 403);
+      r = await admin.post('/org/domain', { domain: 'not a domain' });
+      assert.equal((await db.get('SELECT custom_domain FROM orgs WHERE id = ?', S.orgId)).custom_domain, null);
+      r = await admin.post('/org/domain', { domain: 'https://Projects.Studio.test/' });
+      assert.equal(r.location, '/org/settings#domain');
+      let o = await db.get('SELECT * FROM orgs WHERE id = ?', S.orgId);
+      assert.deepEqual([o.custom_domain, o.domain_status], ['projects.studio.test', 'pending']);
+      assert.deepEqual(JSON.parse(o.domain_records), [{ type: 'CNAME', name: 'projects', value: 'cname.vercel-dns.com' }]);
+      r = await admin.get('/org/settings');
+      assert.match(r.text, /Waiting for DNS/);
+      assert.match(r.text, /cname\.vercel-dns\.com/);
+      // not live yet: the custom host does not open the workspace
+      const visitor = client();
+      r = await visitor.get('/', { host: 'projects.studio.test' });
+      assert.notEqual(r.location, '/login');
+      // another organisation cannot take the same domain
+      const ravi = client(); await ravi.post('/login', { email: 'ravi@upi.test', password: 'password123' });
+      await ravi.post('/org/domain', { domain: 'projects.studio.test' });
+      assert.equal((await db.get("SELECT COUNT(*) c FROM orgs WHERE custom_domain = 'projects.studio.test'")).c, 1);
+      // DNS record found -> live; admins emailed
+      st.misconfigured = false;
+      let b = await lastId();
+      r = await admin.post('/org/domain/check', {});
+      o = await db.get('SELECT * FROM orgs WHERE id = ?', S.orgId);
+      assert.equal(o.domain_status, 'active');
+      assert.ok(o.domain_verified_at);
+      assert.ok((await emails("id > ? AND subject = 'Your custom domain projects.studio.test is live'", b)).length);
+      r = await admin.get('/org/settings');
+      assert.match(r.text, /https:\/\/projects\.studio\.test/);
+      // on the custom domain: landing goes to sign-in, branded with the organisation's name
+      r = await visitor.get('/', { host: 'projects.studio.test' });
+      assert.equal(r.location, '/login');
+      r = await visitor.get('/login', { host: 'projects.studio.test' });
+      assert.match(r.text, new RegExp((await db.get('SELECT name FROM orgs WHERE id = ?', S.orgId)).name));
+      // members signing in there land in that organisation
+      const viaDomain = client();
+      r = await viaDomain.post('/login', { email: 'pm@studio.test', password: 'password123' }, { host: 'projects.studio.test' });
+      r = await viaDomain.get('/dashboard', { host: 'projects.studio.test' });
+      assert.equal(r.status, 200);
+      // email links for this organisation use its domain
+      b = await lastId();
+      await admin.post('/org/invite', { email: 'seven@studio.test', role: 'architect' });
+      const inv = await emails("id > ? AND to_email = 'seven@studio.test'", b);
+      assert.ok(inv.length && inv[0].body_html.includes('https://projects.studio.test/invite/'), 'invite link uses the custom domain');
+      // remove
+      r = await admin.post('/org/domain/remove', {});
+      o = await db.get('SELECT * FROM orgs WHERE id = ?', S.orgId);
+      assert.deepEqual([o.custom_domain, o.domain_status], [null, null]);
+      assert.deepEqual(st.calls.at(-1), ['remove', 'projects.studio.test']);
+      r = await visitor.get('/', { host: 'projects.studio.test' });
+      assert.notEqual(r.location, '/login', 'removed domain no longer opens the workspace');
+    } finally {
+      Object.assign(cfg.vercel, saved); Object.assign(D.api, realApi); D.clearCache();
+    }
   });
 
   await t.test('every notification is an email', async () => {
