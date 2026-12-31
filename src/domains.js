@@ -111,8 +111,13 @@ async function connect(org, input, userId) {
   if (d === org.custom_domain) return { ok: true, org: await check(org) };
   const other = await db.get('SELECT id FROM orgs WHERE custom_domain = ? AND id <> ?', d, org.id);
   if (other) return { ok: false, error: 'This domain is already used by another ARCHFLOW organisation.' };
-  const r = await api.add(d);
-  if (!r.ok) return { ok: false, error: apiError(r) };
+  let r = await api.add(d);
+  if (!r.ok) {
+    // already attached to THIS project (e.g. added in the Vercel dashboard): use it as it is
+    const existing = await api.get(d).catch(() => ({ ok: false }));
+    if (existing.ok && existing.json && (!existing.json.projectId || existing.json.projectId === config.vercel.projectId)) r = existing;
+    else return { ok: false, error: apiError(r) };
+  }
   if (org.custom_domain) await api.remove(org.custom_domain).catch(() => {});
   const records = JSON.stringify(recordsFor(d, r.json, null));
   await db.update('orgs', org.id, {

@@ -850,11 +850,18 @@ test('ARCHFLOW full flow', async (t) => {
       await admin.post('/org/invite', { email: 'seven@studio.test', role: 'architect' });
       const inv = await emails("id > ? AND to_email = 'seven@studio.test'", b);
       assert.ok(inv.length && inv[0].body_html.includes('https://projects.studio.test/invite/'), 'invite link uses the custom domain');
+      // a domain already attached to this Vercel project (added in the dashboard) is accepted
+      const realAdd = D.api.add;
+      D.api.add = async () => ({ ok: false, status: 409, json: { error: { code: 'domain_already_exists' } } });
+      r = await admin.post('/org/domain', { domain: 'portal.studio.test' });
+      D.api.add = realAdd;
+      o = await db.get('SELECT * FROM orgs WHERE id = ?', S.orgId);
+      assert.equal(o.custom_domain, 'portal.studio.test');
       // remove
       r = await admin.post('/org/domain/remove', {});
       o = await db.get('SELECT * FROM orgs WHERE id = ?', S.orgId);
       assert.deepEqual([o.custom_domain, o.domain_status], [null, null]);
-      assert.deepEqual(st.calls.at(-1), ['remove', 'projects.studio.test']);
+      assert.deepEqual(st.calls.at(-1), ['remove', 'portal.studio.test']);
       r = await visitor.get('/', { host: 'projects.studio.test' });
       assert.notEqual(r.location, '/login', 'removed domain no longer opens the workspace');
     } finally {
