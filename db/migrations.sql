@@ -38,3 +38,6 @@ ALTER TABLE archflow.orgs ADD COLUMN IF NOT EXISTS domain_added_by INTEGER;
 ALTER TABLE archflow.orgs ADD COLUMN IF NOT EXISTS domain_checked_at TEXT;
 ALTER TABLE archflow.orgs ADD COLUMN IF NOT EXISTS domain_verified_at TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS ux_orgs_custom_domain ON archflow.orgs(custom_domain);
+-- 2026-12: free sub-address per organisation (e.g. instaarch.archflow.exonis.in)
+ALTER TABLE archflow.orgs ADD COLUMN IF NOT EXISTS subdomain TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS ux_orgs_subdomain ON archflow.orgs(subdomain);

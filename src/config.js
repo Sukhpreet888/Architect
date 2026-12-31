@@ -29,6 +29,8 @@ const config = {
   cronSecret: process.env.CRON_SECRET || '',
   // Custom domains per organisation: registered on this Vercel project through the Vercel API.
   vercel: { token: process.env.VERCEL_TOKEN || '', projectId: process.env.VERCEL_PROJECT_ID || '', teamId: process.env.VERCEL_TEAM_ID || '' },
+  // Free sub-address per organisation: <name>.<ORG_SUBDOMAIN_BASE>, e.g. instaarch.archflow.exonis.in (needs a wildcard domain on Vercel)
+  subdomainBase: String(process.env.ORG_SUBDOMAIN_BASE || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, ''),
   dataDir: DATA_DIR,
   // Supabase Postgres connection string (Dashboard → Connect → Session pooler). Empty = embedded local Postgres.
   databaseUrl: process.env.DATABASE_URL || '',

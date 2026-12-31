@@ -12,7 +12,7 @@ router.use('/org', requireOrg);
 
 // ---- organisation profile & preferences
 router.get('/org/settings', perm('org_manage'), async (req, res) => {
-  let org = req.org;
+  let org = await D.ensureSub(req.org); // organisations created before sub-addresses existed get one now
   // a domain waiting for DNS is re-checked when the page is opened (at most every 30 seconds)
   if (org.domain_status === 'pending' && D.configured() && (!org.domain_checked_at || Date.parse(org.domain_checked_at) < Date.now() - 30000)) {
     org = await D.check(org);
@@ -20,9 +20,16 @@ router.get('/org/settings', perm('org_manage'), async (req, res) => {
   }
   const addedBy = org.domain_added_by ? await db.get('SELECT name FROM users WHERE id = ?', org.domain_added_by) : null;
   res.render('org/settings', {
-    title: 'Organisation profile & preferences', o: org, addedBy, domainsOn: D.configured(),
+    title: 'Organisation profile & preferences', o: org, addedBy, domainsOn: D.configured(), subOn: D.subdomainsOn(), subHost: D.subHost(org), subBase: config.subdomainBase,
     records: org.domain_records ? JSON.parse(org.domain_records) : [], platformHost: new URL(config.appUrl).hostname,
   });
+});
+
+// ---- free ARCHFLOW sub-address
+router.post('/org/subdomain', perm('org_manage'), async (req, res) => {
+  const r = await D.setSub(req.org, req.body.subdomain);
+  if (!r.ok) req.flash('error', r.error); else req.flash('success', `Your ARCHFLOW address is now ${r.name}.${config.subdomainBase}.`);
+  res.redirect('/org/settings#domain');
 });
 
 // ---- custom domain

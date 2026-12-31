@@ -66,6 +66,14 @@ reminder is sent once, and missed runs catch up without spamming.
 | Invoice issued; reminders **3 days before, on due date, 3 / 7 / 15 days after**; payment received (stops reminders) | client + project team |
 | Expenditure awaiting approval / decided; budget at 80% / 100%; material at reorder level; site visit scheduled & day-before reminder | approvers, PM, site engineers, inspector |
 
+## Organisation addresses: free sub-address + optional own domain
+
+Every organisation gets a free address `<name>.<ORG_SUBDOMAIN_BASE>` (e.g. `instaarch.archflow.exonis.in`), assigned
+from its name when it is created; the admin can change the name under Organisation profile. Needs
+`ORG_SUBDOMAIN_BASE=archflow.exonis.in` and the wildcard domain `*.archflow.exonis.in` on the Vercel project (wildcards
+need Vercel nameservers for the domain). `ORG_SUBDOMAIN_BASE` itself (and `www.`) is the main ARCHFLOW website.
+Email links for an organisation use its live own domain, else its sub-address, else `APP_URL`.
+
 ## Custom domains per organisation
 
 An organisation admin can connect their own subdomain (e.g. `projects.yourfirm.com`) under
