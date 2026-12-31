@@ -1,5 +1,5 @@
 <%- include('../partials/head') %>
-<div class="head"><div><h1><%= o.name %></h1><p class="muted">Created <%= fmtDate(o.created_at.slice(0, 10)) %> · billing email <%= o.billing_email || '—' %><% if (o.custom_domain) { %> · domain <b><%= o.custom_domain %></b> (<%= o.domain_status === 'active' ? 'live' : 'waiting for DNS' %>)<% } %></p></div>
+<div class="head"><div><h1><%= o.name %></h1><p class="muted">Created <%= fmtDate(o.created_at.slice(0, 10)) %> · billing email <%= o.billing_email || '—' %><% if (o.subdomain) { %> · address <b><%= o.subdomain %></b><% } %><% if (o.custom_domain) { %> · domain <b><%= o.custom_domain %></b> (<%= o.domain_status === 'active' ? 'live' : 'waiting for DNS' %>)<% } %></p></div>
 <a class="btn grey" href="/superadmin/orgs">All organisations</a></div>
 <div class="grid g4">
   <div class="kpi"><div class="l">Plan</div><div class="v"><%= o.plan ? PLANS[o.plan].name : 'None' %></div><div><%- badge(state === 'trial_ended' ? 'overdue' : state, STATUS_LABEL[state]) %></div></div>

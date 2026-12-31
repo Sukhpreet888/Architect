@@ -26,18 +26,33 @@
     </div>
   </form>
 <% } %>
+<% if (subOn) { %>
+  <div class="head" style="margin:0 0 8px"><h2 style="margin:0">Your ARCHFLOW address</h2><span class="badge b-green">Active</span></div>
+  <p><a href="https://<%= subHost %>/login" target="_blank" rel="noopener" style="font-size:16px"><b>https://<%= subHost %></b></a> <span class="muted small">· free · HTTPS secured · nothing to set up</span></p>
+  <details><summary class="small" style="cursor:pointer;color:var(--brand,#0f8a5f)">Change this address</summary>
+    <form method="post" action="/org/subdomain" style="margin-top:8px">
+      <div class="row" style="align-items:center;gap:6px">
+        <div><input name="subdomain" value="<%= o.subdomain %>" required pattern="[a-zA-Z0-9-]{3,30}" autocomplete="off" spellcheck="false"></div>
+        <div style="flex:0;white-space:nowrap" class="muted">.<%= subBase %></div>
+        <div style="flex:0"><button class="btn" style="white-space:nowrap">Save address</button></div>
+      </div>
+      <p class="muted small">3–30 letters, numbers or hyphens. The old address stops working as soon as you change it, so tell your team and clients.</p>
+    </form>
+  </details>
+  <hr style="border:0;border-top:1px solid #e3e8ef;margin:18px 0">
+<% } %>
 <% if (!o.custom_domain) { %>
-  <h2>Custom domain</h2>
-  <p class="muted small">Let your team and clients open ARCHFLOW at your own address, e.g. <b>projects.<%= (o.website || 'yourfirm.com').replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0] %></b>. Sign-in, email links and invoices will use this domain. Your workspace stays available at <%= platformHost %> too.</p>
+  <h2>Your own domain <span class="muted small" style="font-weight:400">(optional)</span></h2>
+  <p class="muted small"><% if (subOn) { %>Prefer your firm's own web address? Connect one, e.g.<% } else { %>Let your team and clients open ARCHFLOW at your own address, e.g.<% } %> <b>projects.<%= (o.website || 'yourfirm.com').replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0] %></b>. Sign-in, email links and invoices will use this domain. Your workspace stays available at <%= subOn ? subHost : platformHost %> too.</p>
   <% if (!domainsOn) { %><div class="flash error">Custom domains are not switched on for ARCHFLOW yet. Please contact support.</div><% } %>
   <% domainForm('Add domain', 'projects.yourfirm.com') %>
   <p class="muted small">After adding, you'll get one DNS record to create at your domain provider (GoDaddy, Hostinger, Cloudflare…). We check it automatically and switch the domain on once it is found.</p>
 <% } else if (o.domain_status === 'active') { %>
-  <div class="head" style="margin:0 0 8px"><h2 style="margin:0">Custom domain</h2><span class="badge b-green">Active</span></div>
+  <div class="head" style="margin:0 0 8px"><h2 style="margin:0">Your own domain</h2><span class="badge b-green">Active</span></div>
   <p><a href="https://<%= o.custom_domain %>/login" target="_blank" rel="noopener" style="font-size:16px"><b>https://<%= o.custom_domain %></b></a> <span class="muted small">· connected <%= fmtDate(String(o.domain_verified_at || o.domain_added_at).slice(0, 10)) %> · HTTPS secured</span></p>
-  <div class="flash success">Your team and clients can now sign in at <%= o.custom_domain %>. Emails, invitations and invoice links use this address.</div>
+  <div class="flash success">Your team and clients can now sign in at <%= o.custom_domain %>. Emails, invitations and invoice links use this address<%= subOn ? ' (your ARCHFLOW address keeps working too)' : '' %>.</div>
 <% } else { %>
-  <div class="head" style="margin:0 0 8px"><h2 style="margin:0">Custom domain</h2><span class="badge b-amber">Waiting for DNS</span></div>
+  <div class="head" style="margin:0 0 8px"><h2 style="margin:0">Your own domain</h2><span class="badge b-amber">Waiting for DNS</span></div>
   <p><b style="font-size:16px"><%= o.custom_domain %></b> <span class="muted small">· added <%= fmtDate(String(o.domain_added_at).slice(0, 10)) %><%= addedBy ? ' by ' + addedBy.name : '' %></span></p>
   <div class="flash" style="background:#fff8e6;border-color:#f3d48a;color:#7a5200">Create <%= records.length > 1 ? 'these records' : 'this record' %> at your domain provider, then click <b>Check now</b>. DNS changes can take from a few minutes up to 24 hours.</div>
   <div class="tablewrap"><table>

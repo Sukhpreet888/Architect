@@ -51,7 +51,7 @@ async function send(msg) {
   let html = layout({ title: msg.title || msg.subject, ...msg });
   let text = toText({ title: msg.title || msg.subject, ...msg });
   if (msg.orgId) {
-    const org = await db.get('SELECT custom_domain, domain_status FROM orgs WHERE id = ?', msg.orgId);
+    const org = await db.get('SELECT custom_domain, domain_status, subdomain FROM orgs WHERE id = ?', msg.orgId);
     const base = require('./domains').baseUrlFor(org);
     if (base !== config.appUrl) { html = html.split(config.appUrl).join(base); text = text.split(config.appUrl).join(base); }
   }

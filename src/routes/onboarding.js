@@ -22,6 +22,7 @@ router.post('/onboarding/workspace', requireAuth, async (req, res) => {
       area_unit: req.body.area_unit || 'sqft', billing_email: req.body.billing_email || req.user.email,
       plan_status: 'trial', trial_ends_at: addDays(today(), config.trialDays),
     });
+    await db.update('orgs', id, { subdomain: await require('../domains').suggestSub(name, id) }); // free sub-address, e.g. instaarch.archflow.exonis.in
     await db.insert('memberships', { org_id: id, user_id: req.user.id, role: 'admin' }); // first user = Organisation Admin
     await S.ensureDefaultTemplate(id, req.user.id);
     return id;

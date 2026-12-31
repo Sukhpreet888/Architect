@@ -869,6 +869,61 @@ test('ARCHFLOW full flow', async (t) => {
     }
   });
 
+  await t.test('free sub-address per organisation (name.archflow base)', async () => {
+    const D = require('../src/domains');
+    const cfg = require('../src/config').config;
+    const saved = cfg.subdomainBase;
+    cfg.subdomainBase = 'archflow.test'; D.clearCache();
+    try {
+      // every organisation got a sub-address when it was created
+      const o = await db.get('SELECT * FROM orgs WHERE id = ?', S.orgId);
+      assert.ok(o.subdomain && /^[a-z0-9-]{3,30}$/.test(o.subdomain), 'sub-address assigned at creation');
+      const other = await db.get('SELECT * FROM orgs WHERE id <> ? AND subdomain IS NOT NULL ORDER BY id LIMIT 1', S.orgId);
+      assert.ok(other && other.subdomain !== o.subdomain, 'sub-addresses are unique');
+      // older organisations without one get it when the admin opens the profile page
+      await db.run('UPDATE orgs SET subdomain = NULL WHERE id = ?', S.orgId);
+      let r = await admin.get('/org/settings');
+      const sub = (await db.get('SELECT subdomain FROM orgs WHERE id = ?', S.orgId)).subdomain;
+      assert.ok(sub);
+      assert.match(r.text, new RegExp(`https://${sub}\\.archflow\\.test`));
+      // the sub-address opens the organisation's sign-in page; the base itself is the main website
+      const visitor = client();
+      r = await visitor.get('/', { host: `${sub}.archflow.test` });
+      assert.equal(r.location, '/login');
+      r = await visitor.get('/', { host: 'archflow.test' });
+      assert.notEqual(r.location, '/login');
+      r = await visitor.get('/', { host: 'nobody-here.archflow.test' });
+      assert.notEqual(r.location, '/login', 'unknown sub-address is not an organisation');
+      // helpers and validation
+      assert.equal(await D.suggestSub('Insta Arch Studio'), 'insta-arch-studio');
+      assert.ok(D.normaliseSub('ab').error);
+      assert.ok(D.normaliseSub('admin').error);
+      assert.ok(D.normaliseSub('-bad').error);
+      assert.ok(D.normalise('projects.archflow.test').error, 'sub-addresses cannot be added as an own domain');
+      // only admins can change it; taken and invalid names are refused
+      assert.equal((await pm.post('/org/subdomain', { subdomain: 'pm-change' })).status, 403);
+      await admin.post('/org/subdomain', { subdomain: other.subdomain });
+      assert.equal((await db.get('SELECT subdomain FROM orgs WHERE id = ?', S.orgId)).subdomain, sub);
+      await admin.post('/org/subdomain', { subdomain: 'admin' });
+      assert.equal((await db.get('SELECT subdomain FROM orgs WHERE id = ?', S.orgId)).subdomain, sub);
+      r = await admin.post('/org/subdomain', { subdomain: 'Studio-HQ' });
+      assert.equal(r.location, '/org/settings#domain');
+      assert.equal((await db.get('SELECT subdomain FROM orgs WHERE id = ?', S.orgId)).subdomain, 'studio-hq');
+      r = await visitor.get('/', { host: `${sub}.archflow.test` });
+      assert.notEqual(r.location, '/login', 'old sub-address stops working');
+      r = await visitor.get('/', { host: 'studio-hq.archflow.test' });
+      assert.equal(r.location, '/login');
+      // members sign in there; email links use the sub-address
+      const viaSub = client();
+      await viaSub.post('/login', { email: 'pm@studio.test', password: 'password123' }, { host: 'studio-hq.archflow.test' });
+      assert.equal((await viaSub.get('/dashboard', { host: 'studio-hq.archflow.test' })).status, 200);
+      const b = await lastId();
+      await require('../src/email').send({ to: 'eight@studio.test', orgId: S.orgId, subject: 'Sub-address link check', cta: { label: 'Open', url: `${cfg.appUrl}/dashboard` } });
+      const sent = await emails("id > ? AND to_email = 'eight@studio.test'", b);
+      assert.ok(sent.length && sent[0].body_html.includes('https://studio-hq.archflow.test/dashboard'), 'email links use the sub-address');
+    } finally { cfg.subdomainBase = saved; D.clearCache(); }
+  });
+
   await t.test('every notification is an email', async () => {
     const total = (await db.get('SELECT COUNT(*) c FROM email_log')).c;
     assert.ok(total > 50, `emails logged: ${total}`);
