@@ -28,6 +28,7 @@ app.get('/health', async (req, res) => {
 // ---- email reminder job, triggered by Vercel Cron (vercel.json) or any external scheduler
 app.get('/cron/reminders', async (req, res) => {
   if (C.config.cronSecret && req.get('authorization') !== `Bearer ${C.config.cronSecret}`) return res.status(401).json({ error: 'unauthorized' });
+  await require('./platform').load();
   const result = await require('./scheduler').runReminders();
   console.log('[cron] reminder emails:', JSON.stringify(result));
   res.json(result);
@@ -83,6 +84,9 @@ app.use((req, res, next) => {
   });
   next();
 });
+
+// platform settings (main domain, sub-addresses) set by the super admin; cached for 30 seconds
+app.use(async (req, res, next) => { await require('./platform').load(); next(); });
 
 // requests on an organisation's own domain (e.g. projects.yourfirm.com) open that organisation
 app.use(async (req, res, next) => {

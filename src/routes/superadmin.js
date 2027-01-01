@@ -38,6 +38,42 @@ const requireSuperAdmin = (req, res, next) => {
 };
 router.use('/superadmin', requireSuperAdmin);
 
+// ---- platform settings: ARCHFLOW's own main domain and organisation sub-addresses
+router.get('/superadmin/settings', async (req, res) => {
+  const P = require('../platform'); const D = require('../domains');
+  let p = await P.load(true);
+  // a domain still waiting for DNS is re-checked when the page is opened (at most every 30 seconds)
+  if (p.main_domain && (p.main_status !== 'active' || (p.sub_enabled === '1' && p.sub_status !== 'active')) && D.configured()
+    && (!p.main_checked_at || Date.parse(p.main_checked_at) < Date.now() - 30000)) p = await P.check();
+  const { config } = require('../config');
+  res.render('superadmin/settings', {
+    title: 'Platform settings', p, domainsOn: D.configured(), builtIn: new URL(config.envAppUrl).hostname, mainUrl: config.appUrl,
+    saHost: superAdminHost(), saEnv: !!process.env.SUPER_ADMIN_HOST, subEnv: config.subdomainBase, subBase: D.subBase(),
+    records: p.main_records ? JSON.parse(p.main_records) : [], subRecords: p.sub_records ? JSON.parse(p.sub_records) : [],
+  });
+});
+const back = (req, res, r, ok) => { if (r.ok) req.flash('success', ok); else req.flash('error', r.error); res.redirect('/superadmin/settings'); };
+router.post('/superadmin/settings/domain', async (req, res) => {
+  const r = await require('../platform').connect(req.body.domain);
+  back(req, res, r, r.ok ? (r.p.main_status === 'active' ? `${r.p.main_domain} is connected and live.` : `${r.p.main_domain} added. Now create the DNS record shown below.`) : '');
+});
+router.post('/superadmin/settings/domain/check', async (req, res) => {
+  const p = await require('../platform').check();
+  const live = p.main_status === 'active' && (p.sub_enabled !== '1' || p.sub_status === 'active');
+  back(req, res, live ? { ok: true } : { ok: false, error: p.main_note || p.sub_note || 'Not live yet. DNS changes can take up to 24 hours.' }, `${p.main_domain} is live.`);
+});
+router.post('/superadmin/settings/domain/remove', async (req, res) => back(req, res, await require('../platform').remove(), 'Main domain removed.'));
+router.post('/superadmin/settings/domain/main', async (req, res) => {
+  const on = req.body.on === '1';
+  const r = await require('../platform').useAsMain(on);
+  if (r.ok && on) { req.session = null; return res.redirect(superAdminUrl('/superadmin/login')); } // the super admin now signs in on the new address
+  back(req, res, r, on ? 'Main address switched.' : 'Main address switched back to the built-in address.');
+});
+router.post('/superadmin/settings/subaddresses', async (req, res) => {
+  const on = req.body.on === '1';
+  back(req, res, await require('../platform').subAddresses(on), on ? 'Organisation sub-addresses switched on. They go live once DNS is ready.' : 'Organisation sub-addresses switched off.');
+});
+
 const STATUS_LABEL = { trial: 'Trial', trial_ended: 'Trial ended', active: 'Active', past_due: 'Payment due', cancelled: 'Suspended / cancelled' };
 
 /** Every organisation with its admins, member and project counts and subscription state. */

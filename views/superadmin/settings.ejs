@@ -1,0 +1,76 @@
+<%- include('../partials/head') %>
+<div class="head"><h1>Platform settings</h1></div>
+<% const recTable = (rows) => { %>
+  <div class="tablewrap"><table>
+    <tr><th>Type</th><th>Name / Host</th><th>Value / Points to</th></tr>
+    <% rows.forEach(r => { %><tr><td><b><%= r.type %></b></td><td><code><%= r.name %></code></td>
+      <td><code style="word-break:break-all"><%= r.value %></code> <a href="#" class="small" onclick="navigator.clipboard && navigator.clipboard.writeText(<%= JSON.stringify(r.value) %>); this.textContent = 'Copied'; return false;">Copy</a></td></tr><% }) %>
+  </table></div>
+<% } %>
+
+<div class="card" style="max-width:820px">
+  <div class="head" style="margin:0 0 8px"><h2 style="margin:0">Main website address</h2>
+    <% if (!p.main_domain) { %><span class="badge">Built-in address</span><% } else if (p.main_status === 'active') { %><span class="badge b-green">Active</span><% } else { %><span class="badge b-amber">Waiting for DNS</span><% } %></div>
+  <p class="muted small">ARCHFLOW's own address: the home page, sign-up, email links and the super admin console. The built-in address <b><%= builtIn %></b> always keeps working as a backup.</p>
+  <p>Main address now: <a href="<%= mainUrl %>" target="_blank" rel="noopener"><b><%= mainUrl %></b></a></p>
+  <% if (!domainsOn) { %><div class="flash error">Add VERCEL_TOKEN, VERCEL_PROJECT_ID and VERCEL_TEAM_ID in Vercel to manage domains here.</div><% } %>
+
+  <% if (!p.main_domain) { %>
+    <form method="post" action="/superadmin/settings/domain">
+      <label>Domain <span class="muted">(e.g. archflow.yourcompany.com, without https://)</span></label>
+      <div class="row" style="align-items:flex-end"><div><input name="domain" placeholder="archflow.yourcompany.com" required autocomplete="off" spellcheck="false"></div>
+        <div style="flex:0"><button class="btn" style="white-space:nowrap">Add domain</button></div></div>
+    </form>
+  <% } else { %>
+    <p><b style="font-size:16px"><%= p.main_domain %></b> <span class="muted small">· added <%= fmtDate(String(p.main_added_at || '').slice(0, 10)) %><%= p.main_verified_at ? ' · live since ' + fmtDate(String(p.main_verified_at).slice(0, 10)) + ' · HTTPS secured' : '' %></span></p>
+    <% if (p.main_status !== 'active') { %>
+      <div class="flash" style="background:#fff8e6;border-color:#f3d48a;color:#7a5200">Create <%= records.length > 1 ? 'these records' : 'this record' %> at the domain's DNS provider, then click <b>Check now</b>. DNS changes can take from a few minutes up to 24 hours.</div>
+      <% recTable(records) %>
+      <p class="muted small" style="margin-top:10px"><%= p.main_checked_at ? 'Last checked ' + fmtDate(String(p.main_checked_at).slice(0, 10)) + ' ' + String(p.main_checked_at).slice(11, 16) + ' UTC: ' + (p.main_note || 'record not found yet.') : 'Not checked yet.' %></p>
+    <% } %>
+
+    <h3 style="margin-top:18px">Use as main address</h3>
+    <% if (p.use_as_main === '1') { %>
+      <p class="small"><span class="badge b-green">On</span> Email links, sign-in and the super admin console use <b>https://<%= p.main_domain %></b>.</p>
+      <form method="post" action="/superadmin/settings/domain/main" style="display:inline" data-confirm="Switch the main address back to <%= builtIn %>?"><input type="hidden" name="on" value="0"><button class="btn grey">Switch back to <%= builtIn %></button></form>
+    <% } else { %>
+      <p class="muted small">When switched on, email links, sign-in and the super admin console move to https://<%= p.main_domain %>. You will be signed out and sign in again at <b>https://<%= p.main_domain %>/superadmin</b>.<% if (p.main_status !== 'active') { %> Available once the domain is Active.<% } %></p>
+      <form method="post" action="/superadmin/settings/domain/main" style="display:inline" data-confirm="Make https://<%= p.main_domain %> ARCHFLOW's main address? You will sign in again at https://<%= p.main_domain %>/superadmin."><input type="hidden" name="on" value="1"><button class="btn" <%= p.main_status === 'active' ? '' : 'disabled' %>>Use as main address</button></form>
+    <% } %>
+
+    <div style="margin-top:16px">
+      <form method="post" action="/superadmin/settings/domain/check" style="display:inline"><button class="btn grey">Check now</button></form>
+      <% if (p.use_as_main !== '1') { %>
+        <details style="display:inline-block;vertical-align:top;margin:0 6px"><summary class="btn grey" style="list-style:none;display:inline-flex">Change domain</summary>
+          <form method="post" action="/superadmin/settings/domain" style="margin-top:10px;min-width:420px"><div class="row" style="align-items:flex-end"><div><input name="domain" placeholder="archflow.yourcompany.com" required></div><div style="flex:0"><button class="btn">Use this domain</button></div></div></form></details>
+        <form method="post" action="/superadmin/settings/domain/remove" style="display:inline" data-confirm="Remove <%= p.main_domain %>? Organisation sub-addresses under it stop working."><button class="btn red">Remove domain</button></form>
+      <% } %>
+    </div>
+  <% } %>
+</div>
+
+<div class="card" style="max-width:820px;margin-top:16px">
+  <div class="head" style="margin:0 0 8px"><h2 style="margin:0">Organisation sub-addresses</h2>
+    <% if (subBase) { %><span class="badge b-green">Active</span><% } else if (p.sub_enabled === '1') { %><span class="badge b-amber">Waiting for DNS</span><% } else { %><span class="badge">Off</span><% } %></div>
+  <p class="muted small">Gives every organisation a free address, e.g. <b>instaarch.<%= p.main_domain || 'archflow.yourcompany.com' %></b>, with nothing for them to set up. Organisations can still connect their own domain.</p>
+  <% if (subEnv) { %>
+    <p class="small">Set by the <code>ORG_SUBDOMAIN_BASE</code> environment variable: <b>*.<%= subEnv %></b>.</p>
+  <% } else if (!p.main_domain) { %>
+    <p class="muted small">Add the main domain first.</p>
+  <% } else if (p.sub_enabled === '1') { %>
+    <% if (p.sub_status !== 'active') { %>
+      <div class="flash" style="background:#fff8e6;border-color:#f3d48a;color:#7a5200">Addresses like <b>name.<%= p.main_domain %></b> need the domain to use Vercel's nameservers (set at the registrar). <%= p.sub_note || '' %></div>
+      <% if (subRecords.length) recTable(subRecords) %>
+    <% } %>
+    <form method="post" action="/superadmin/settings/subaddresses" style="margin-top:10px" data-confirm="Switch off organisation sub-addresses? Addresses like name.<%= p.main_domain %> stop working."><input type="hidden" name="on" value="0"><button class="btn grey">Switch off</button></form>
+  <% } else { %>
+    <form method="post" action="/superadmin/settings/subaddresses"><input type="hidden" name="on" value="1"><button class="btn" <%= domainsOn ? '' : 'disabled' %>>Switch on sub-addresses under <%= p.main_domain %></button></form>
+  <% } %>
+</div>
+
+<div class="card" style="max-width:820px;margin-top:16px">
+  <h2>Super admin sign-in</h2>
+  <p class="small">The super admin signs in only at <b>https://<%= saHost %>/superadmin</b>. It follows the main address<%= saEnv ? ', but is currently fixed by the SUPER_ADMIN_HOST environment variable' : '' %>.</p>
+  <p class="muted small">If the main domain ever stops working, it switches back to <%= builtIn %> automatically at the next check. As a last resort, setting SUPER_ADMIN_HOST in Vercel overrides it.</p>
+</div>
+<%- include('../partials/foot') %>
