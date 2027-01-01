@@ -225,3 +225,9 @@ tr.task-done td a{color:var(--muted);text-decoration:line-through}
 .upi-qr img{width:100%;max-width:240px;height:auto;display:block;margin:0 auto 8px}
 .upi-steps{margin:0 0 12px 18px;padding:0;line-height:1.6}
 @media (max-width:720px){.upi-grid{grid-template-columns:1fr}.upi-qr{max-width:280px;margin:0 auto}}
+
+/* "Powered by archflow" on every organisation's pages */
+.powered-by { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 40px 0 8px; font-size: 13px; color: #5b6b82; }
+.powered-by svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.powered-by a { color: #13233a; font-weight: 700; text-decoration: none; }
+.powered-by a:hover { text-decoration: underline; }
