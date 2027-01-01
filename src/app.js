@@ -13,6 +13,8 @@ app.set('views', path.join(__dirname, '..', 'views'));
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 
+// Changes with every deploy, so browsers fetch new CSS instead of a cached copy.
+const ASSET_VER = (process.env.VERCEL_GIT_COMMIT_SHA || String(Date.now())).slice(0, 12);
 app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
 app.get('/favicon.ico', (req, res) => res.set('Cache-Control', 'public, max-age=86400').sendFile(path.join(__dirname, '..', 'public', 'favicon.ico')));
 
@@ -64,6 +66,7 @@ app.use((req, res, next) => {
   res.locals.flash = req.session.flash || [];
   req.session.flash = undefined;
   Object.assign(res.locals, {
+    assetVer: ASSET_VER,
     U, C, icon: require('./icons').icon, logo: require('./icons').logo, wordmark: require('./icons').wordmark, fmtDate: U.fmtDate, fmtBytes: U.fmtBytes, inr: U.inr, esc: U.esc, path: req.path, query: req.query,
     // site photo for a project, or an illustration matching its type when none has been uploaded yet
     projectPhoto: (p) => {
