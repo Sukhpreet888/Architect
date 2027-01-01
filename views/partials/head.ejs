@@ -98,7 +98,8 @@
         </div>
       </details>
     </header>
-    <% if (sub && sub.expired) { %><div class="banner red">Your subscription is inactive — the workspace is read-only. <% if (can('billing')) { %><a href="<%= org.plan && C.PLANS[org.plan].price ? '/billing/checkout?plan=' + org.plan : '/billing/plans' %>">Pay by UPI</a><% } else { %>Ask your admin to pay for the plan.<% } %></div>
+    <% if (locals.pendingPlan) { const pp = pendingPlan, ppn = C.PLANS[pp.plan] ? C.PLANS[pp.plan].name : pp.plan; %><div class="banner blue" id="plan-pending"><%- icon('clock') %> <span>You have selected the <b><%= ppn %></b> plan (<%= inr(pp.amount) %>/month). It will activate once it is approved by the administrator.<% if (can('billing')) { %> <a href="/billing">View plan</a><% } %></span></div>
+    <% } else if (sub && sub.expired) { %><div class="banner red">Your subscription is inactive — the workspace is read-only. <% if (can('billing')) { %><a href="<%= org.plan && C.PLANS[org.plan].price ? '/billing/checkout?plan=' + org.plan : '/billing/plans' %>">Pay by UPI</a><% } else { %>Ask your admin to pay for the plan.<% } %></div>
     <% } else if (sub && sub.onTrial && sub.trialDaysLeft >= 0) { %><div class="banner">Free trial: <b><%= sub.trialDaysLeft %> day<%= sub.trialDaysLeft === 1 ? '' : 's' %></b> left<% if (org.plan) { %> on the <b><%= C.PLANS[org.plan].name %></b> plan<% } %> — nothing to pay until <%= fmtDate(org.trial_ends_at) %>, then pay by UPI.
       <% if (can('billing')) { %><% if (!org.plan) { %><a href="/billing/plans">Choose a plan</a><% } else { %><a href="/billing/checkout?plan=<%= org.plan %>">Plan &amp; UPI payment</a><% if (C.PLANS[org.plan].price) { %> · <a href="/billing/checkout?plan=<%= org.plan %>&pay=1#pay-upi">End trial &amp; pay now</a><% } %><% } %><% } %></div><% } %>
     <div class="content">

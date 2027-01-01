@@ -595,13 +595,27 @@ test('ARCHFLOW full flow', async (t) => {
     // submit: waits for approval, workspace stays read-only
     let b = await lastId();
     r = await upload('paid.png', 'PNGDATA');
-    assert.equal(r.location, '/billing/checkout?plan=solo');
+    assert.equal(r.location, '/billing');
     const pay = await db.get('SELECT * FROM plan_payments WHERE org_id = ?', org.id);
     assert.deepEqual([pay.status, pay.plan, pay.amount, pay.reference, pay.org_id], ['pending', 'solo', 1499, 'UTR4321', org.id]);
     assert.ok((await emails("id > ? AND to_email = 'owner@archflow.test' AND subject LIKE 'UPI payment to approve:%'", b)).length, 'super admin emailed');
     assert.ok((await emails("id > ? AND subject LIKE 'We received your payment screenshot%'", b)).length, 'customer emailed');
-    r = await boss.get('/billing/checkout?plan=solo');
-    assert.match(r.text, /waiting for approval/);
+    // while waiting: only the selected plan, with the message, on every page
+    for (const url of ['/billing/plans', '/billing/checkout?plan=solo', '/billing/checkout?plan=studio', '/onboarding/plan']) {
+      assert.equal((await boss.get(url)).location, '/billing', `${url} -> billing while the plan waits for approval`);
+    }
+    r = await boss.get('/billing');
+    assert.match(r.text, /id="selected-plan"/);
+    assert.match(r.text, /Your plan will activate once it is approved by the administrator/);
+    assert.doesNotMatch(r.text, /Upgrade \/ change plan/, 'no other plans offered');
+    assert.doesNotMatch(r.text, /Studio|Professional/, 'other plans not listed');
+    for (const url of ['/billing', '/account/password']) {
+      assert.match((await boss.get(url)).text, /id="plan-pending"[\s\S]*You have selected the <b>Solo<\/b> plan[\s\S]*It will activate once it is approved by the administrator/, `banner on ${url}`);
+    }
+    const planBefore = (await db.get('SELECT plan FROM orgs WHERE id = ?', org.id)).plan;
+    r = await boss.post('/billing/checkout', { plan: 'studio' });
+    assert.equal(r.location, '/billing');
+    assert.equal((await db.get('SELECT plan FROM orgs WHERE id = ?', org.id)).plan, planBefore, 'plan cannot be changed while waiting');
     r = await boss.get('/dashboard');
     assert.equal(r.location, '/billing/plans', 'still inactive until approved');
     await upload('again.png', 'PNG');
@@ -662,17 +676,22 @@ test('ARCHFLOW full flow', async (t) => {
     assert.doesNotMatch(r.text, /upi-qr\.jpg/, 'no QR for custom-priced plans');
     const fd = new FormData(); fd.append('plan', 'solo'); fd.append('screenshot', new Blob(['PNG']), 'early.png');
     r = await early.post('/billing/upi-payment', null, { multipart: fd });
-    assert.equal(r.location, '/billing/checkout?plan=solo&pay=1');
+    assert.equal(r.location, '/billing');
     const pay = await db.get('SELECT * FROM plan_payments WHERE org_id = ?', org.id);
     assert.deepEqual([pay.status, pay.amount], ['pending', 1499]);
-    r = await early.get('/billing/checkout?plan=solo');
-    assert.match(r.text, /waiting for approval/, 'pending payment shown even without ?pay=1');
+    assert.equal((await early.get('/billing/checkout?plan=solo')).location, '/billing');
+    for (const url of ['/dashboard', '/projects', '/billing']) {
+      assert.match((await early.get(url)).text, /id="plan-pending"[\s\S]*It will activate once it is approved by the administrator/, `banner on ${url} during the trial too`);
+    }
+    assert.doesNotMatch((await early.get('/dashboard')).text, /Free trial:/, 'the approval message replaces the trial banner');
     assert.equal((await db.get('SELECT plan_status FROM orgs WHERE id = ?', org.id)).plan_status, 'trial', 'trial continues until approved');
     await owner.post(`/superadmin/payments/${pay.id}/approve`, {});
     const o = await db.get('SELECT * FROM orgs WHERE id = ?', org.id);
     assert.deepEqual([o.plan, o.plan_status, o.next_billing_date], ['solo', 'active', U.addDays(U.today(), 30)]);
     assert.ok(await db.get("SELECT 1 FROM billing_events WHERE org_id = ? AND description = 'Free trial ended early — paid plan started'", org.id));
     r = await early.get('/dashboard');
+    assert.doesNotMatch(r.text, /id="plan-pending"/, 'banner gone once approved');
+    assert.equal((await early.get('/billing/plans')).status, 200, 'plans available again after approval');
     assert.equal(r.status, 200);
     assert.doesNotMatch(r.text, /Free trial:/, 'trial banner gone');
     // no trial-ending reminders for a paid workspace

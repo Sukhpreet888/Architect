@@ -23,6 +23,7 @@ router.get('/billing', async (req, res) => {
 });
 
 router.post('/billing/addon', async (req, res) => {
+  if (req.pendingPlan) { req.flash('error', 'Add-ons can be bought once your plan has been approved by the administrator.'); return res.redirect('/billing'); }
   const r = await B.buyAddon(req.org, req.body.addon, int(req.body.qty) || 1);
   if (!r.ok) { req.flash('error', r.error); return res.redirect('/billing'); }
   req.flash('success', `${r.description} added — new limits applied. ${inr(r.amount)}/month is added to your next UPI payment.`);
@@ -38,7 +39,11 @@ router.post('/billing/contact', async (req, res) => {
 });
 
 // ---- pay by UPI after the trial: scan QR, pay, upload screenshot -> super admin approves -> plan starts
-router.post('/billing/upi-payment', single('screenshot', PROOF_EXT, { quota: false }), async (req, res) => {
+router.post('/billing/upi-payment', (req, res, next) => {
+  if (!req.pendingPlan) return next();
+  req.flash('error', 'Your plan is waiting for approval by the administrator. You can change plans once it has been approved.');
+  res.redirect('/billing');
+}, single('screenshot', PROOF_EXT, { quota: false }), async (req, res) => {
   const planKey = String(req.body.plan || '');
   const back = `/billing/checkout?plan=${encodeURIComponent(planKey)}${B.trialActive(req.org) ? '&pay=1' : ''}`;
   const fail = (m) => { if (req.file) storage.remove(req.file.filename); req.flash('error', m); return res.redirect(back); };
@@ -54,7 +59,7 @@ router.post('/billing/upi-payment', single('screenshot', PROOF_EXT, { quota: fal
   const payment = await db.get('SELECT * FROM plan_payments WHERE id = ?', r.id);
   await N.upiSubmitted(req.org, payment, req.user);
   req.flash('success', 'Thank you! Your payment screenshot was sent for approval. Your plan starts as soon as it is approved — we will email you.');
-  res.redirect(back);
+  res.redirect('/billing');
 });
 router.get('/billing/upi-payment/:id/screenshot', async (req, res, next) => {
   const p = await db.get('SELECT * FROM plan_payments WHERE id = ? AND org_id = ?', req.params.id, req.org.id);

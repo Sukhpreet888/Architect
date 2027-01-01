@@ -121,7 +121,8 @@ app.use(async (req, res, next) => {
     req.role = m.role;
     req.can = (p) => S.can(req.role, p);
     req.sub = S.subscriptionState(req.org);
-    Object.assign(res.locals, { org: req.org, role: req.role, can: req.can, sub: req.sub,
+    req.pendingPlan = await require('./billing').upiPending(req.org.id);
+    Object.assign(res.locals, { org: req.org, role: req.role, can: req.can, sub: req.sub, pendingPlan: req.pendingPlan,
       money: (n) => U.fmtMoney(n, req.org.currency),
       orgs: await db.all('SELECT o.id, o.name FROM memberships m JOIN orgs o ON o.id = m.org_id WHERE m.user_id = ? AND m.active = 1', uid) });
   }
