@@ -1030,6 +1030,13 @@ test('ARCHFLOW full flow', async (t) => {
     }
   });
 
+  await t.test('"Powered by archflow" on every organisation page, linking to the ARCHFLOW site', async () => {
+    const link = `Powered by <a href="${require('../src/config').config.poweredByUrl}"`;
+    for (const url of ['/dashboard', '/projects', '/org/settings']) assert.ok((await admin.get(url)).text.includes(link), `${url} shows Powered by archflow`);
+    assert.ok((await pm.get('/dashboard')).text.includes(link));
+    assert.ok(!(await owner.get('/superadmin')).text.includes('Powered by'), 'not on the super admin console');
+  });
+
   await t.test('every notification is an email', async () => {
     const total = (await db.get('SELECT COUNT(*) c FROM email_log')).c;
     assert.ok(total > 50, `emails logged: ${total}`);

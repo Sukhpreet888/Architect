@@ -1,8 +1,13 @@
+<% const poweredBy = () => { %>
+<p class="powered-by"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-7 9 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg>Powered by <a href="<%= C.config.poweredByUrl %>" target="_blank" rel="noopener">archflow</a></p>
+<% } %>
 <% if ((isSuperAdmin || org) && user && user.email_verified) { %>
+    <% if (!isSuperAdmin) poweredBy() %>
     </div>
   </div>
 </div>
 <% } else { %>
+<% if (domainOrg) poweredBy() %>
 </div>
 <% } %>
 <script>

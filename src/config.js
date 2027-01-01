@@ -35,6 +35,8 @@ const config = {
   set appUrl(v) { this.envAppUrl = String(v).replace(/\/$/, ''); },
   sessionSecret: sessionSecret(),
   cronSecret: process.env.CRON_SECRET || '',
+  // "Powered by archflow" link shown on every organisation's pages
+  poweredByUrl: process.env.POWERED_BY_URL || 'https://archflow.exonis.in',
   // Custom domains per organisation: registered on this Vercel project through the Vercel API.
   vercel: { token: process.env.VERCEL_TOKEN || '', projectId: process.env.VERCEL_PROJECT_ID || '', teamId: process.env.VERCEL_TEAM_ID || '' },
   // Free sub-address per organisation: <name>.<ORG_SUBDOMAIN_BASE>, e.g. instaarch.archflow.exonis.in (needs a wildcard domain on Vercel)
