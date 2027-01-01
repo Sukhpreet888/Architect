@@ -943,6 +943,93 @@ test('ARCHFLOW full flow', async (t) => {
     } finally { cfg.subdomainBase = saved; D.clearCache(); }
   });
 
+  await t.test('super admin platform settings: main domain, use as main address, organisation sub-addresses', async () => {
+    const D = require('../src/domains');
+    const P = require('../src/platform');
+    const C = require('../src/config');
+    const cfg = C.config;
+    let r = await owner.get('/superadmin/settings');
+    assert.equal(r.status, 200);
+    assert.match(r.text, /Main website address/);
+    assert.match(r.text, /Built-in address/);
+    for (const c of [admin, pm]) assert.equal((await c.get('/superadmin/settings')).status, 404, 'super admin only');
+    assert.equal((await admin.post('/superadmin/settings/domain', { domain: 'x.example.test' })).status, 404);
+
+    const saved = { ...cfg.vercel }; const realApi = { ...D.api }; const builtIn = cfg.appUrl;
+    Object.assign(cfg.vercel, { token: 'test-token', projectId: 'prj_test', teamId: 'team_test' });
+    const st = { mis: true, ns: ['ns39.domaincontrol.com', 'ns40.domaincontrol.com'], calls: [] };
+    Object.assign(D.api, {
+      add: async (d) => { st.calls.push(['add', d]); return { ok: true, status: 200, json: { name: d, verified: true } }; },
+      get: async (d) => ({ ok: true, status: 200, json: { name: d, verified: true } }),
+      verify: async () => ({ ok: true, status: 200, json: { verified: true } }),
+      config: async () => ({ ok: true, status: 200, json: { misconfigured: st.mis, nameservers: st.ns } }),
+      remove: async (d) => { st.calls.push(['remove', d]); return { ok: true, status: 200, json: {} }; },
+    });
+    const MAIN = 'archflow.platform.test';
+    try {
+      r = await owner.post('/superadmin/settings/domain', { domain: `https://${MAIN}/` });
+      assert.equal(r.location, '/superadmin/settings');
+      let p = await P.load(true);
+      assert.deepEqual([p.main_domain, p.main_status], [MAIN, 'pending']);
+      assert.deepEqual(JSON.parse(p.main_records), [{ type: 'CNAME', name: 'archflow', value: 'cname.vercel-dns.com' }]);
+      assert.match((await owner.get('/superadmin/settings')).text, /Waiting for DNS/);
+      // cannot become the main address before it is live
+      await owner.post('/superadmin/settings/domain/main', { on: '1' });
+      assert.equal((await P.load(true)).use_as_main, undefined);
+      assert.equal(cfg.appUrl, builtIn);
+      // organisations cannot claim the main domain or an address under it
+      assert.ok(D.normalise(`projects.${MAIN}`).error);
+      // DNS found -> live
+      st.mis = false;
+      await owner.post('/superadmin/settings/domain/check', {});
+      assert.equal((await P.load(true)).main_status, 'active');
+      // sub-addresses: need Vercel nameservers for the wildcard
+      await owner.post('/superadmin/settings/subaddresses', { on: '1' });
+      assert.ok(st.calls.some(([a, d]) => a === 'add' && d === `*.${MAIN}`), 'wildcard registered on Vercel');
+      p = await P.load(true);
+      assert.equal(p.sub_status, 'pending');
+      assert.ok(JSON.parse(p.sub_records).some((x) => x.type === 'NS' && x.value === 'ns1.vercel-dns.com'));
+      assert.equal(D.subBase(), '');
+      st.ns = ['ns1.vercel-dns.com', 'ns2.vercel-dns.com'];
+      await owner.post('/superadmin/settings/domain/check', {});
+      assert.equal((await P.load(true)).sub_status, 'active');
+      assert.equal(D.subBase(), MAIN);
+      const sub = (await db.get('SELECT subdomain FROM orgs WHERE id = ?', S.orgId)).subdomain;
+      const visitor = client();
+      assert.equal((await visitor.get('/', { host: `${sub}.${MAIN}` })).location, '/login', 'organisation sub-address works');
+      // use as main address: links move, the super admin signs in again
+      r = await owner.post('/superadmin/settings/domain/main', { on: '1' });
+      assert.equal(r.location, C.superAdminUrl('/superadmin/login'));
+      assert.equal(cfg.appUrl, `https://${MAIN}`);
+      let b = await lastId();
+      await client().post('/forgot', { email: 'pm@studio.test' });
+      assert.ok((await emails("id > ? AND to_email = 'pm@studio.test'", b))[0].body_html.includes(`https://${MAIN}/reset/`), 'email links use the main domain');
+      assert.equal((await owner.get('/superadmin/settings')).location, '/superadmin/login', 'signed out after the switch');
+      await owner.post('/superadmin/login', { email: 'owner@archflow.test', password: 'newpass123' });
+      assert.match((await owner.get('/superadmin/settings')).text, /Switch back to/);
+      // cannot change or remove while it is the main address
+      await owner.post('/superadmin/settings/domain', { domain: 'other.platform.test' });
+      await owner.post('/superadmin/settings/domain/remove', {});
+      assert.equal((await P.load(true)).main_domain, MAIN);
+      // a domain that breaks is dropped as the main address at the next check
+      st.mis = true;
+      await owner.post('/superadmin/settings/domain/check', {});
+      p = await P.load(true);
+      assert.deepEqual([p.main_status, p.use_as_main], ['pending', undefined]);
+      assert.equal(cfg.appUrl, builtIn, 'back to the built-in address');
+      // switch sub-addresses off and remove the domain
+      await owner.post('/superadmin/settings/subaddresses', { on: '0' });
+      assert.ok(st.calls.some(([a, d]) => a === 'remove' && d === `*.${MAIN}`));
+      await owner.post('/superadmin/settings/domain/remove', {});
+      p = await P.load(true);
+      assert.equal(p.main_domain, undefined);
+      assert.equal(D.subBase(), '');
+    } finally {
+      Object.assign(cfg.vercel, saved); Object.assign(D.api, realApi);
+      await P.set({ main_domain: null, main_status: null, use_as_main: null, sub_enabled: null, sub_status: null });
+    }
+  });
+
   await t.test('every notification is an email', async () => {
     const total = (await db.get('SELECT COUNT(*) c FROM email_log')).c;
     assert.ok(total > 50, `emails logged: ${total}`);

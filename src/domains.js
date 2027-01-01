@@ -22,8 +22,9 @@ function normalise(input) {
   if (!d) return { error: 'Enter a domain, for example projects.yourfirm.com.' };
   if (!/^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(d)) return { error: `"${d}" is not a valid domain name.` };
   const own = new URL(config.appUrl).hostname;
-  const b = config.subdomainBase;
-  if (d === own || d.endsWith('.vercel.app') || d.endsWith('.vercel.sh') || d === 'localhost' || (b && (d === b || d.endsWith(`.${b}`)))) return { error: 'Use a domain your firm owns, not an ARCHFLOW or Vercel address.' };
+  const b = subBase();
+  const main = (config.platform || {}).main_domain;
+  if ((main && (d === main || d.endsWith(`.${main}`))) || d === own || d.endsWith('.vercel.app') || d.endsWith('.vercel.sh') || d === 'localhost' || (b && (d === b || d.endsWith(`.${b}`)))) return { error: 'Use a domain your firm owns, not an ARCHFLOW or Vercel address.' };
   return { domain: d };
 }
 
@@ -141,7 +142,12 @@ async function disconnect(org) {
 // ---------------------------------------------------------------- free sub-addresses (<name>.<base>)
 const RESERVED = new Set(['www', 'app', 'api', 'admin', 'superadmin', 'super', 'mail', 'email', 'smtp', 'static', 'cdn', 'assets', 'files',
   'help', 'support', 'docs', 'blog', 'status', 'billing', 'pay', 'login', 'signup', 'register', 'auth', 'dashboard', 'archflow', 'test', 'demo', 'staging', 'dev']);
-const subBase = () => config.subdomainBase;
+/** Base of organisation sub-addresses: ORG_SUBDOMAIN_BASE, else the super admin's main domain once its wildcard is live. */
+function subBase() {
+  if (config.subdomainBase) return config.subdomainBase;
+  const p = config.platform || {};
+  return p.sub_enabled === '1' && p.sub_status === 'active' && p.main_status === 'active' && p.main_domain ? p.main_domain : '';
+}
 const subdomainsOn = () => !!subBase();
 const subHost = (org) => (subBase() && org && org.subdomain ? `${org.subdomain}.${subBase()}` : null);
 
@@ -214,4 +220,4 @@ const baseUrlFor = (org) => {
   return config.appUrl;
 };
 
-module.exports = { subdomainsOn, subHost, normaliseSub, suggestSub, ensureSub, setSub, api, configured, normalise, isApex, hostLabel, recordsFor, check, connect, disconnect, orgForHost, clearCache, isPlatformHost, baseUrlFor };
+module.exports = { subBase, apiError, subdomainsOn, subHost, normaliseSub, suggestSub, ensureSub, setSub, api, configured, normalise, isApex, hostLabel, recordsFor, check, connect, disconnect, orgForHost, clearCache, isPlatformHost, baseUrlFor };

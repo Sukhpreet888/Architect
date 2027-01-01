@@ -110,6 +110,9 @@ async function domainJobs() {
   const D = require('./domains');
   if (!D.configured()) return 0;
   let sent = 0;
+  const P = require('./platform');
+  const p = await P.load(true);
+  if (p.main_domain) await P.check(); // keep the platform's main domain status current (also catches a domain that broke)
   for (const org of await db.all("SELECT * FROM orgs WHERE domain_status = 'pending' AND domain_added_at >= ?", new Date(Date.now() - 14 * 864e5).toISOString())) {
     const fresh = await D.check(org);
     if (fresh.domain_status === 'active') { D.clearCache(); await N.domainActive(fresh); sent += 1; }

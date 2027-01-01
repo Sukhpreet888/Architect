@@ -41,3 +41,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_orgs_custom_domain ON archflow.orgs(custom_
 -- 2026-12: free sub-address per organisation (e.g. instaarch.archflow.exonis.in)
 ALTER TABLE archflow.orgs ADD COLUMN IF NOT EXISTS subdomain TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS ux_orgs_subdomain ON archflow.orgs(subdomain);
+-- 2027-01: platform settings managed by the super admin (main domain, organisation sub-addresses)
+CREATE TABLE IF NOT EXISTS archflow.platform_settings (
+  key TEXT PRIMARY KEY, value TEXT,
+  updated_at text NOT NULL DEFAULT to_char(now() AT TIME ZONE 'utc', 'YYYY-MM-DD HH24:MI:SS')
+);
+ALTER TABLE archflow.platform_settings ENABLE ROW LEVEL SECURITY;

@@ -24,7 +24,15 @@ function sessionSecret() {
 const config = {
   onVercel,
   port: Number(process.env.PORT || 3000),
-  appUrl: (process.env.APP_URL || defaultAppUrl()).replace(/\/$/, ''),
+  envAppUrl: (process.env.APP_URL || defaultAppUrl()).replace(/\/$/, ''),
+  // Platform settings from the super admin's Platform settings page (loaded by src/platform.js)
+  platform: {},
+  /** ARCHFLOW's main address: the super admin's live main domain when switched on, else APP_URL. */
+  get appUrl() {
+    const p = this.platform || {};
+    return p.use_as_main === '1' && p.main_status === 'active' && p.main_domain ? `https://${p.main_domain}` : this.envAppUrl;
+  },
+  set appUrl(v) { this.envAppUrl = String(v).replace(/\/$/, ''); },
   sessionSecret: sessionSecret(),
   cronSecret: process.env.CRON_SECRET || '',
   // Custom domains per organisation: registered on this Vercel project through the Vercel API.

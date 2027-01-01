@@ -20,7 +20,7 @@ router.get('/org/settings', perm('org_manage'), async (req, res) => {
   }
   const addedBy = org.domain_added_by ? await db.get('SELECT name FROM users WHERE id = ?', org.domain_added_by) : null;
   res.render('org/settings', {
-    title: 'Organisation profile & preferences', o: org, addedBy, domainsOn: D.configured(), subOn: D.subdomainsOn(), subHost: D.subHost(org), subBase: config.subdomainBase,
+    title: 'Organisation profile & preferences', o: org, addedBy, domainsOn: D.configured(), subOn: D.subdomainsOn(), subHost: D.subHost(org), subBase: D.subBase(),
     records: org.domain_records ? JSON.parse(org.domain_records) : [], platformHost: new URL(config.appUrl).hostname,
   });
 });
@@ -28,7 +28,7 @@ router.get('/org/settings', perm('org_manage'), async (req, res) => {
 // ---- free ARCHFLOW sub-address
 router.post('/org/subdomain', perm('org_manage'), async (req, res) => {
   const r = await D.setSub(req.org, req.body.subdomain);
-  if (!r.ok) req.flash('error', r.error); else req.flash('success', `Your ARCHFLOW address is now ${r.name}.${config.subdomainBase}.`);
+  if (!r.ok) req.flash('error', r.error); else req.flash('success', `Your ARCHFLOW address is now ${r.name}.${D.subBase()}.`);
   res.redirect('/org/settings#domain');
 });
 

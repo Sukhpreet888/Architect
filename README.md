@@ -66,6 +66,17 @@ reminder is sent once, and missed runs catch up without spamming.
 | Invoice issued; reminders **3 days before, on due date, 3 / 7 / 15 days after**; payment received (stops reminders) | client + project team |
 | Expenditure awaiting approval / decided; budget at 80% / 100%; material at reorder level; site visit scheduled & day-before reminder | approvers, PM, site engineers, inspector |
 
+## Platform settings (super admin)
+
+**Platform admin → Platform settings** manages ARCHFLOW's own address without touching Vercel:
+- **Main website address**: add/change/remove a domain (e.g. `archflow.exonis.in`). It is registered on the Vercel
+  project, the DNS records to create are shown, and it goes live once found (Check now, page open, daily cron).
+  **Use as main address** (only when live) makes it `APP_URL` for email links, sign-in and the super admin address;
+  the super admin is signed out and signs in again at `https://<domain>/superadmin`. If the domain breaks, the next
+  check switches back to the built-in address automatically. `SUPER_ADMIN_HOST` (env) still overrides as a way back in.
+- **Organisation sub-addresses**: registers `*.<main domain>`; live once the domain uses Vercel nameservers.
+Stored in `archflow.platform_settings`; needs `VERCEL_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_TEAM_ID`.
+
 ## Super admin sign-in
 
 The super admin signs in only at `https://<SUPER_ADMIN_HOST>/superadmin` (defaults to `APP_URL`'s host), e.g.

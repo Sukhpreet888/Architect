@@ -11,7 +11,7 @@
   const saOn = (href) => (href === '/superadmin' ? path === href : path.startsWith(href));
   const saNav = (href, ic, label) => `<a href="${href}" class="${saOn(href) ? 'on' : ''}" title="${label}">${icon(ic)}<span>${label}</span></a>`;
   const saInitials = user.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
-  const saSection = [['/superadmin/orgs', 'Organisations'], ['/superadmin/users', 'Users & architects'], ['/superadmin/payments', 'UPI payments']].find(([p]) => saOn(p)); %>
+  const saSection = [['/superadmin/orgs', 'Organisations'], ['/superadmin/users', 'Users & architects'], ['/superadmin/payments', 'UPI payments'], ['/superadmin/settings', 'Platform settings']].find(([p]) => saOn(p)); %>
 <div class="app">
   <aside class="side">
     <a class="brand" href="/superadmin"><%- logo() %><span class="brand-text">archflow<small>Platform admin</small></span></a>
@@ -21,6 +21,7 @@
       <%- saNav('/superadmin/orgs', 'team', 'Organisations') %>
       <%- saNav('/superadmin/users', 'projects', 'Users & architects') %>
       <%- saNav('/superadmin/payments', 'billing', 'UPI payments') %>
+      <%- saNav('/superadmin/settings', 'settings', 'Platform settings') %>
     </nav>
     <div class="me">
       <span class="avatar"><%= saInitials %></span>

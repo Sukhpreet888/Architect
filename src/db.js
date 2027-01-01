@@ -96,7 +96,8 @@ function ready() {
       const p = await driver.query("SELECT to_regclass('archflow.plan_payments') AS t", []);
       const d = await driver.query(`SELECT 1 FROM information_schema.columns
         WHERE table_schema = 'archflow' AND table_name = 'orgs' AND column_name = 'subdomain'`, []);
-      if (!m.rows.length || !p.rows[0] || !p.rows[0].t || !d.rows.length) await driver.exec(MIGRATIONS);
+      const ps = await driver.query("SELECT to_regclass('archflow.platform_settings') AS t", []);
+      if (!m.rows.length || !p.rows[0] || !p.rows[0].t || !d.rows.length || !ps.rows[0] || !ps.rows[0].t) await driver.exec(MIGRATIONS);
     })().catch((e) => { readyPromise = null; throw e; });
   }
   return readyPromise;
