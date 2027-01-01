@@ -29,7 +29,7 @@ function layout({ title, intro, rows = [], body = '', cta, footer, code }) {
   const ctaHtml = cta ? `<p style="margin:24px 0"><a href="${esc(cta.url)}" style="background:#1d6fd8;color:#fff;padding:11px 20px;border-radius:6px;text-decoration:none;font-weight:600">${esc(cta.label)}</a></p>` : '';
   return `<!doctype html><html><body style="margin:0;background:#f2f5fa;font-family:Segoe UI,Helvetica,Arial,sans-serif;color:#13233a">
 <div style="max-width:600px;margin:0 auto;padding:24px">
-<div style="background:#0b1a33;color:#fff;padding:16px 24px;border-radius:8px 8px 0 0;font-weight:700;letter-spacing:.08em">ARCHFLOW</div>
+<div style="background:#fff;padding:16px 24px;border-radius:8px 8px 0 0;border-bottom:3px solid #1fa46b"><img src="${config.appUrl}/static/brand/archflow-wordmark.png" alt="ARCHFLOW" width="140" height="28" style="display:block;height:28px;width:auto;border:0"></div>
 <div style="background:#fff;padding:24px;border-radius:0 0 8px 8px">
 <h2 style="margin:0 0 12px;font-size:20px">${esc(title)}</h2>
 ${intro ? `<p style="line-height:1.55">${esc(intro)}</p>` : ''}${code ? `<p style="margin:22px 0;text-align:center"><span style="display:inline-block;font:700 34px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:10px;padding:16px 22px 16px 32px;background:#e8f6f0;color:#0b6e4b;border-radius:10px">${esc(code)}</span></p>` : ''}${rowHtml}${ctaHtml}${body}

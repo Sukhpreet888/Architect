@@ -14,6 +14,7 @@ app.set('trust proxy', 1);
 app.disable('x-powered-by');
 
 app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
+app.get('/favicon.ico', (req, res) => res.set('Cache-Control', 'public, max-age=86400').sendFile(path.join(__dirname, '..', 'public', 'favicon.ico')));
 
 // ---- health check (add ?db=1 to also check the database connection)
 app.get('/health', async (req, res) => {
@@ -63,7 +64,7 @@ app.use((req, res, next) => {
   res.locals.flash = req.session.flash || [];
   req.session.flash = undefined;
   Object.assign(res.locals, {
-    U, C, icon: require('./icons').icon, logo: require('./icons').logo, fmtDate: U.fmtDate, fmtBytes: U.fmtBytes, inr: U.inr, esc: U.esc, path: req.path, query: req.query,
+    U, C, icon: require('./icons').icon, logo: require('./icons').logo, wordmark: require('./icons').wordmark, fmtDate: U.fmtDate, fmtBytes: U.fmtBytes, inr: U.inr, esc: U.esc, path: req.path, query: req.query,
     // site photo for a project, or an illustration matching its type when none has been uploaded yet
     projectPhoto: (p) => {
       if (p && p.photo_name) return { url: `/projects/${p.id}/photo?v=${encodeURIComponent(p.photo_name.slice(0, 13))}`, uploaded: true };

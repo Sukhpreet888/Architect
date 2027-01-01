@@ -25,6 +25,37 @@ router.get('/org/settings', perm('org_manage'), async (req, res) => {
   });
 });
 
+// ---- branding: logo + browser tab icon (public, so sign-in pages on the organisation's domain can show them)
+const upload = require('../upload');
+const storage = require('../storage');
+const BRAND = { logo: { exts: ['.png', '.jpg', '.jpeg', '.webp'], label: 'Logo' }, favicon: { exts: ['.png', '.ico', '.jpg', '.jpeg', '.webp'], label: 'Tab icon' } };
+router.get('/brand/org/:id/:kind', async (req, res, next) => {
+  const k = BRAND[req.params.kind] ? req.params.kind : null;
+  const o = k && await db.get(`SELECT ${k}_name AS name FROM orgs WHERE id = ?`, int(req.params.id));
+  if (!o || !o.name || !(await storage.sendInline(res, o.name))) return next(httpError(404, 'Not found.'));
+});
+for (const [kind, b] of Object.entries(BRAND)) {
+  router.post(`/org/branding/${kind}`, perm('org_manage'), upload.single('file', b.exts, { quota: false }), async (req, res) => {
+    if (req.uploadError) req.flash('error', req.uploadError);
+    else if (!req.file) req.flash('error', `Choose an image for the ${b.label.toLowerCase()}.`);
+    else if (req.file.size > 2 * 1048576) { await storage.remove(req.file.filename); req.flash('error', `${b.label} must be 2 MB or smaller.`); }
+    else {
+      const old = req.org[`${kind}_name`];
+      await db.update('orgs', req.org.id, { [`${kind}_name`]: req.file.filename, brand_ver: String(Date.now()) });
+      if (old) await storage.remove(old);
+      D.clearCache();
+      req.flash('success', `${b.label} updated.`);
+    }
+    res.redirect('/org/settings#branding');
+  });
+  router.post(`/org/branding/${kind}/remove`, perm('org_manage'), async (req, res) => {
+    const old = req.org[`${kind}_name`];
+    if (old) { await db.update('orgs', req.org.id, { [`${kind}_name`]: null, brand_ver: String(Date.now()) }); await storage.remove(old); D.clearCache(); }
+    req.flash('success', `${b.label} removed — the ARCHFLOW ${kind === 'logo' ? 'logo' : 'tab icon'} is used instead.`);
+    res.redirect('/org/settings#branding');
+  });
+}
+
 // ---- free ARCHFLOW sub-address
 router.post('/org/subdomain', perm('org_manage'), async (req, res) => {
   const r = await D.setSub(req.org, req.body.subdomain);

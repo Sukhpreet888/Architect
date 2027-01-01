@@ -1037,6 +1037,47 @@ test('ARCHFLOW full flow', async (t) => {
     assert.ok(!(await owner.get('/superadmin')).text.includes('Powered by'), 'not on the super admin console');
   });
 
+  await t.test('branding: ARCHFLOW logo and tab icon; organisation logo and tab icon', async () => {
+    // ARCHFLOW defaults
+    let r = await client().get('/login');
+    assert.match(r.text, /src="\/static\/brand\/archflow-logo\.png"/, 'sign-in page shows the ARCHFLOW logo');
+    assert.match(r.text, /rel="icon" href="\/favicon\.ico"/, 'ARCHFLOW "A" tab icon');
+    assert.equal((await client().get('/favicon.ico')).status, 200);
+    assert.equal((await client().get('/static/brand/archflow-mark-128.png')).status, 200);
+    r = await admin.get('/dashboard');
+    assert.match(r.text, /archflow-mark-128\.png/);
+    assert.match(r.text, /href="\/favicon\.ico"/);
+    // upload: admins only, images only
+    const png = () => { const fd = new FormData(); fd.append('file', new Blob([Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex')], { type: 'image/png' }), 'logo.png'); return fd; };
+    assert.equal((await pm.post('/org/branding/logo', null, { multipart: png() })).status, 403);
+    const bad = new FormData(); bad.append('file', new Blob(['<svg/>']), 'logo.svg');
+    await admin.post('/org/branding/logo', null, { multipart: bad });
+    assert.equal((await db.get('SELECT logo_name FROM orgs WHERE id = ?', S.orgId)).logo_name, null, 'SVG refused');
+    r = await admin.post('/org/branding/logo', null, { multipart: png() });
+    assert.equal(r.location, '/org/settings#branding');
+    const fav = new FormData(); fav.append('file', new Blob([Buffer.from('00000100', 'hex')]), 'icon.ico');
+    await admin.post('/org/branding/favicon', null, { multipart: fav });
+    const o = await db.get('SELECT * FROM orgs WHERE id = ?', S.orgId);
+    assert.ok(o.logo_name && o.favicon_name && o.brand_ver);
+    // used in the sidebar and browser tab for every member, served publicly
+    for (const c of [admin, pm]) {
+      r = await c.get('/dashboard');
+      assert.ok(r.text.includes(`src="/brand/org/${S.orgId}/logo?v=${o.brand_ver}"`), 'organisation logo in the sidebar');
+      assert.ok(r.text.includes(`rel="icon" href="/brand/org/${S.orgId}/favicon?v=${o.brand_ver}"`), 'organisation tab icon');
+    }
+    assert.equal((await client().get(`/brand/org/${S.orgId}/logo`)).status, 200);
+    assert.equal((await client().get(`/brand/org/${S.orgId}/favicon`)).status, 200);
+    assert.equal((await client().get(`/brand/org/${S.orgId}/other`)).status, 404);
+    // not on the super admin console
+    assert.ok(!(await owner.get('/superadmin')).text.includes(`/brand/org/${S.orgId}/`));
+    // remove -> back to ARCHFLOW's
+    await admin.post('/org/branding/logo/remove', {});
+    await admin.post('/org/branding/favicon/remove', {});
+    r = await admin.get('/dashboard');
+    assert.ok(!r.text.includes(`/brand/org/${S.orgId}/`));
+    assert.equal((await client().get(`/brand/org/${S.orgId}/logo`)).status, 404);
+  });
+
   await t.test('every notification is an email', async () => {
     const total = (await db.get('SELECT COUNT(*) c FROM email_log')).c;
     assert.ok(total > 50, `emails logged: ${total}`);

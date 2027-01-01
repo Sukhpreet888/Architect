@@ -2,12 +2,13 @@
 <title>ARCHFLOW — Architecture practice management</title>
 <meta name="description" content="Run every architecture project — residential, commercial, apartments and villas — from brief to handover: phases, tasks, drawings, approvals, invoices, costs and construction, with automatic email reminders.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="/static/brand/favicon-32.png"><link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png">
 <link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/landing.css"></head>
 <body class="lp">
 
 <header class="lp-nav">
   <div class="lp-wrap lp-nav-in">
-    <a class="lp-logo" href="/"><%- logo() %><span>archflow</span></a>
+    <a class="lp-logo" href="/"><%- logo() %><%- wordmark() %></a>
     <nav class="lp-links"><a href="#projects">Projects</a><a href="#workflow">Workflow</a><a href="#features">Features</a><a href="#pricing">Pricing</a></nav>
     <div class="lp-cta"><a class="lp-signin" href="/login">Sign in</a><a class="btn" href="/register">Start free trial</a></div>
   </div>
@@ -113,5 +114,5 @@
   </div>
 </section>
 
-<footer class="lp-foot"><div class="lp-wrap lp-foot-in"><a class="lp-logo" href="/"><%- logo() %><span>archflow</span></a><span>© <%= new Date().getFullYear() %> ARCHFLOW · Architecture practice management</span><span><a href="/login">Sign in</a> · <a href="/register">Start free trial</a></span></div></footer>
+<footer class="lp-foot"><div class="lp-wrap lp-foot-in"><a class="lp-logo" href="/"><%- logo() %><%- wordmark() %></a><span>© <%= new Date().getFullYear() %> ARCHFLOW · Architecture practice management</span><span><a href="/login">Sign in</a> · <a href="/register">Start free trial</a></span></div></footer>
 </body></html>
