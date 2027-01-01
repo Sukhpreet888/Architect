@@ -7,7 +7,7 @@
 <% if (iconOrg) { %><link rel="icon" href="/brand/org/<%= iconOrg.id %>/favicon?v=<%= iconOrg.brand_ver || 0 %>">
 <% } else { %><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="/static/brand/favicon-32.png"><% } %>
 <link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png">
-<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/style.css?v=<%= locals.assetVer || "" %>">
 <script>try { if (localStorage.getItem('af-side') === 'collapsed') document.documentElement.classList.add('side-collapsed'); } catch (e) {}</script>
 </head>
 <body>

@@ -1,5 +1,5 @@
 <% const poweredBy = () => { %>
-<p class="powered-by"><img src="/static/brand/archflow-mark-128.png" alt="">Powered by <a href="<%= C.config.poweredByUrl %>" target="_blank" rel="noopener">archflow</a></p>
+<p class="powered-by"><img src="/static/brand/archflow-mark-128.png" alt="" width="18" height="18" style="width:18px;height:18px">Powered by <a href="<%= C.config.poweredByUrl %>" target="_blank" rel="noopener">archflow</a></p>
 <% } %>
 <% if ((isSuperAdmin || org) && user && user.email_verified) { %>
     <% if (!isSuperAdmin) poweredBy() %>
