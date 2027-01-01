@@ -16,6 +16,31 @@
   <p><button class="btn">Save</button></p>
 </form></div>
 
+<div class="card" style="max-width:760px;margin-top:16px" id="branding">
+  <h2>Branding</h2>
+  <p class="muted small">Shown to your team and clients: the logo in the sidebar and on your sign-in page, the tab icon in the browser tab. Without them, the ARCHFLOW logo is used.</p>
+  <div class="row" style="gap:18px;align-items:stretch">
+    <div>
+      <label>Logo <span class="muted">(PNG, JPG or WebP · up to 2 MB · a wide logo on a transparent background works best)</span></label>
+      <div class="brand-preview"><% if (o.logo_name) { %><img src="/brand/org/<%= o.id %>/logo?v=<%= o.brand_ver %>" alt="Logo"><% } else { %><img src="/static/brand/archflow-logo.png" alt="ARCHFLOW logo" style="opacity:.45"><% } %></div>
+      <form method="post" action="/org/branding/logo" enctype="multipart/form-data" style="margin-top:10px">
+        <input type="file" name="file" accept=".png,.jpg,.jpeg,.webp" required>
+        <p style="margin:8px 0 0"><button class="btn"><%= o.logo_name ? 'Replace logo' : 'Upload logo' %></button></p>
+      </form>
+      <% if (o.logo_name) { %><form method="post" action="/org/branding/logo/remove" style="margin-top:6px" data-confirm="Remove your logo?"><button class="btn grey">Remove logo</button></form><% } %>
+    </div>
+    <div>
+      <label>Tab icon <span class="muted">(PNG, ICO, JPG or WebP · square, at least 64 × 64 px · up to 2 MB)</span></label>
+      <div class="brand-preview"><% if (o.favicon_name) { %><img src="/brand/org/<%= o.id %>/favicon?v=<%= o.brand_ver %>" alt="Tab icon" style="width:48px;height:48px"><% } else { %><img src="/static/brand/favicon-32.png" alt="ARCHFLOW tab icon" style="width:48px;height:48px;opacity:.45"><% } %></div>
+      <form method="post" action="/org/branding/favicon" enctype="multipart/form-data" style="margin-top:10px">
+        <input type="file" name="file" accept=".png,.ico,.jpg,.jpeg,.webp" required>
+        <p style="margin:8px 0 0"><button class="btn"><%= o.favicon_name ? 'Replace tab icon' : 'Upload tab icon' %></button></p>
+      </form>
+      <% if (o.favicon_name) { %><form method="post" action="/org/branding/favicon/remove" style="margin-top:6px" data-confirm="Remove your tab icon?"><button class="btn grey">Remove tab icon</button></form><% } %>
+    </div>
+  </div>
+</div>
+
 <div class="card" style="max-width:760px;margin-top:16px" id="domain">
 <% const domainForm = (label, placeholder) => { %>
   <form method="post" action="/org/domain">

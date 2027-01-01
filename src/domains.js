@@ -204,9 +204,9 @@ async function orgForHost(host) {
   const base = subBase();
   if (base && host.endsWith(`.${base}`)) {
     const label = host.slice(0, -(base.length + 1));
-    if (!label.includes('.')) org = await db.get('SELECT id, name, custom_domain, subdomain FROM orgs WHERE subdomain = ?', label) || null;
+    if (!label.includes('.')) org = await db.get('SELECT id, name, custom_domain, subdomain, logo_name, favicon_name, brand_ver FROM orgs WHERE subdomain = ?', label) || null;
   } else {
-    org = await db.get("SELECT id, name, custom_domain, subdomain FROM orgs WHERE custom_domain = ? AND domain_status = 'active'", host) || null;
+    org = await db.get("SELECT id, name, custom_domain, subdomain, logo_name, favicon_name, brand_ver FROM orgs WHERE custom_domain = ? AND domain_status = 'active'", host) || null;
   }
   cache.set(host, { org, at: Date.now() });
   return org;

@@ -3,6 +3,10 @@
 <title><%= title %> · ARCHFLOW</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<% const iconOrg = (locals.domainOrg && domainOrg.favicon_name) ? domainOrg : (!locals.isSuperAdmin && locals.org && org.favicon_name) ? org : null; %>
+<% if (iconOrg) { %><link rel="icon" href="/brand/org/<%= iconOrg.id %>/favicon?v=<%= iconOrg.brand_ver || 0 %>">
+<% } else { %><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="/static/brand/favicon-32.png"><% } %>
+<link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png">
 <link rel="stylesheet" href="/static/style.css">
 <script>try { if (localStorage.getItem('af-side') === 'collapsed') document.documentElement.classList.add('side-collapsed'); } catch (e) {}</script>
 </head>
@@ -14,7 +18,7 @@
   const saSection = [['/superadmin/orgs', 'Organisations'], ['/superadmin/users', 'Users & architects'], ['/superadmin/payments', 'UPI payments'], ['/superadmin/settings', 'Platform settings']].find(([p]) => saOn(p)); %>
 <div class="app">
   <aside class="side">
-    <a class="brand" href="/superadmin"><%- logo() %><span class="brand-text">archflow<small>Platform admin</small></span></a>
+    <a class="brand" href="/superadmin"><%- logo() %><span class="brand-text"><%- wordmark() %><small>Platform admin</small></span></a>
     <nav>
       <%- saNav('/superadmin', 'dashboard', 'Overview') %>
       <div class="sec">Manage</div>
@@ -53,7 +57,8 @@
   const section = sections.find(([p]) => isOn(p)); %>
 <div class="app">
   <aside class="side">
-    <a class="brand" href="/dashboard"><%- logo() %><span class="brand-text">archflow<small><%= org.name %></small></span></a>
+    <% if (org.logo_name) { %><a class="brand" href="/dashboard" title="<%= org.name %>"><img class="org-logo" src="/brand/org/<%= org.id %>/logo?v=<%= org.brand_ver || 0 %>" alt="<%= org.name %>"></a>
+    <% } else { %><a class="brand" href="/dashboard"><%- logo() %><span class="brand-text"><%- wordmark() %><small><%= org.name %></small></span></a><% } %>
     <nav>
       <%- nav('/dashboard', 'dashboard', 'Dashboard') %>
       <div class="sec">Work</div>
@@ -99,7 +104,9 @@
     <div class="content">
 <% } else { %>
 <div class="auth">
-  <a class="brand" href="/"><%- logo() %> <% if (domainOrg) { %><%= domainOrg.name %><% } else { %>archflow<% } %></a>
+  <% if (domainOrg && domainOrg.logo_name) { %><a class="brand" href="/"><img class="auth-org-logo" src="/brand/org/<%= domainOrg.id %>/logo?v=<%= domainOrg.brand_ver || 0 %>" alt="<%= domainOrg.name %>"></a>
+  <% } else if (domainOrg) { %><a class="brand" href="/"><%- logo() %> <%= domainOrg.name %></a>
+  <% } else { %><a class="brand" href="/"><img class="auth-logo" src="/static/brand/archflow-logo.png" alt="archflow — project tracking"></a><% } %>
 <% } %>
 <% flash.forEach(f => { %><div class="flash <%= f.type %>"><%= f.msg %></div><% }) %>
 <% if (locals.errors && errors.length) { %><div class="errors"><ul><% errors.forEach(e => { %><li><%= e %></li><% }) %></ul></div><% } %>

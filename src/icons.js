@@ -32,5 +32,8 @@ const P = {
 function icon(name, cls = 'ico') {
   return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[name] || ''}</svg>`;
 }
-const logo = () => '<span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-7 9 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg></span>';
-module.exports = { icon, logo };
+/** The ARCHFLOW "A" mark (public/brand/archflow-mark-128.png). */
+const logo = () => '<span class="brand-mark"><img src="/static/brand/archflow-mark-128.png" alt=""></span>';
+/** "archflow" in the logo's two greens. */
+const wordmark = () => '<span class="af-wm">arch<span>flow</span></span>';
+module.exports = { icon, logo, wordmark };

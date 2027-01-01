@@ -47,3 +47,7 @@ CREATE TABLE IF NOT EXISTS archflow.platform_settings (
   updated_at text NOT NULL DEFAULT to_char(now() AT TIME ZONE 'utc', 'YYYY-MM-DD HH24:MI:SS')
 );
 ALTER TABLE archflow.platform_settings ENABLE ROW LEVEL SECURITY;
+-- 2027-01: organisation branding (logo + browser tab icon)
+ALTER TABLE archflow.orgs ADD COLUMN IF NOT EXISTS logo_name TEXT;
+ALTER TABLE archflow.orgs ADD COLUMN IF NOT EXISTS favicon_name TEXT;
+ALTER TABLE archflow.orgs ADD COLUMN IF NOT EXISTS brand_ver TEXT;
