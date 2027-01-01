@@ -99,7 +99,11 @@ app.use(async (req, res, next) => {
   if (!user) { req.session = null; return next(); }
   req.user = user; res.locals.user = user;
   res.locals.isSuperAdmin = C.isSuperAdmin(user);
-  if (res.locals.isSuperAdmin) return next(); // the platform super admin works outside every workspace and plan
+  if (res.locals.isSuperAdmin) {
+    // the super admin works only at SUPER_ADMIN_HOST (e.g. archflow.exonis.in/superadmin), never on another address
+    if (req.hostname !== C.superAdminHost()) { req.session = null; return res.redirect(C.superAdminUrl('/superadmin')); }
+    return next(); // the platform super admin works outside every workspace and plan
+  }
   let m = req.domainOrg && await db.get('SELECT * FROM memberships WHERE user_id = ? AND org_id = ? AND active = 1', uid, req.domainOrg.id);
   if (!m) m = req.session.orgId && await db.get('SELECT * FROM memberships WHERE user_id = ? AND org_id = ? AND active = 1', uid, req.session.orgId);
   if (!m) m = await db.get('SELECT * FROM memberships WHERE user_id = ? AND active = 1 ORDER BY id LIMIT 1', uid);

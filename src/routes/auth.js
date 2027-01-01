@@ -80,7 +80,7 @@ router.get('/login', (req, res) => res.render('auth/login', { title: 'Sign in', 
 router.post('/login', async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   const u = await db.get('SELECT * FROM users WHERE email = ?', email);
-  if (!u || !checkPassword(req.body.password || '', u.password_hash)) {
+  if (!u || isSuperAdminEmail(u.email) || !checkPassword(req.body.password || '', u.password_hash)) {
     return res.status(401).render('auth/login', { title: 'Sign in', next: req.body.next || '', errors: ['Invalid email or password.'], email });
   }
   req.session.userId = u.id;

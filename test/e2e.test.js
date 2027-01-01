@@ -13,6 +13,7 @@ process.env.DATABASE_URL = ''; // embedded Postgres for tests
 process.env.SUPABASE_URL = '';
 process.env.BOOTSTRAP_FIRST_USER = '0';
 process.env.SUPER_ADMIN_EMAILS = 'owner@archflow.test';
+process.env.SUPER_ADMIN_HOST = '127.0.0.1'; // the test server's address; the super admin signs in only here, at /superadmin
 
 const app = require('../src/app');
 const db = require('../src/db');
@@ -694,7 +695,7 @@ test('ARCHFLOW full flow', async (t) => {
     assert.equal(r.location, '/forgot');
     r = await anon.post('/reset/sa-old-token', { password: 'hijacked123' });
     assert.equal(r.location, '/forgot');
-    assert.equal((await anon.post('/login', { email: 'owner@archflow.test', password: 'hijacked123' })).status, 401);
+    assert.equal((await anon.post('/superadmin/login', { email: 'owner@archflow.test', password: 'hijacked123' })).status, 401);
     // change password while signed in (current password required)
     r = await owner.get('/account/password');
     assert.equal(r.status, 200);
@@ -705,10 +706,28 @@ test('ARCHFLOW full flow', async (t) => {
     r = await owner.post('/account/password', { current_password: 'password123', password: 'newpass123', confirm: 'newpass123' });
     assert.equal(r.location, '/dashboard');
     const fresh = client();
-    assert.equal((await fresh.post('/login', { email: 'owner@archflow.test', password: 'password123' })).status, 401, 'old password rejected');
-    r = await fresh.post('/login', { email: 'owner@archflow.test', password: 'newpass123' });
-    assert.equal(r.status, 302);
+    assert.equal((await fresh.post('/superadmin/login', { email: 'owner@archflow.test', password: 'password123' })).status, 401, 'old password rejected');
+    r = await fresh.post('/superadmin/login', { email: 'owner@archflow.test', password: 'newpass123' });
+    assert.equal(r.location, '/superadmin');
     assert.equal((await fresh.get('/superadmin/payments')).status, 200);
+
+    // the super admin signs in ONLY at <SUPER_ADMIN_HOST>/superadmin
+    const anon2 = client();
+    r = await anon2.get('/superadmin');
+    assert.equal(r.location, '/superadmin/login', 'signed-out visitors get the super admin sign-in page');
+    assert.match((await anon2.get('/superadmin/login')).text, /Super admin sign in/);
+    assert.equal((await anon2.post('/login', { email: 'owner@archflow.test', password: 'newpass123' })).status, 401, 'normal sign-in refuses the super admin');
+    assert.equal((await anon2.post('/superadmin/login', { email: 'pm@studio.test', password: 'password123' })).status, 401, 'only super admin accounts');
+    // any other address (organisation domains, sub-addresses, previews): no super admin sign-in, sessions ended
+    r = await anon2.get('/superadmin/login', { host: 'projects.studio.test' });
+    assert.equal(r.location, require('../src/config').superAdminUrl('/superadmin/login'), 'sent to the super admin address');
+    assert.equal((await anon2.post('/superadmin/login', { email: 'owner@archflow.test', password: 'newpass123' }, { host: 'projects.studio.test' })).status, 404);
+    assert.equal((await anon2.get('/superadmin', { host: 'projects.studio.test' })).status, 404);
+    r = await fresh.get('/superadmin/payments', { host: 'other.example.test' });
+    assert.match(r.location, /\/superadmin$/, 'super admin on another address is sent to the super admin address');
+    r = await fresh.get('/superadmin/payments');
+    assert.equal(r.location, '/superadmin/login', 'and that session was ended');
+    await fresh.post('/superadmin/login', { email: 'owner@archflow.test', password: 'newpass123' });
   });
 
   await t.test('super admin console: outside every plan, manages all organisations and users', async () => {
@@ -728,7 +747,7 @@ test('ARCHFLOW full flow', async (t) => {
     // only the super admin can open the console
     for (const c of [admin, pm, client()]) {
       const x = await c.get('/superadmin/orgs');
-      assert.ok(x.status === 404 || String(x.location || '').startsWith('/login'));
+      assert.ok(x.status === 404 || x.location === '/superadmin/login');
     }
     // organisations
     r = await owner.get('/superadmin/orgs');

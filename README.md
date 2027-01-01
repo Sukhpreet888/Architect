@@ -66,6 +66,13 @@ reminder is sent once, and missed runs catch up without spamming.
 | Invoice issued; reminders **3 days before, on due date, 3 / 7 / 15 days after**; payment received (stops reminders) | client + project team |
 | Expenditure awaiting approval / decided; budget at 80% / 100%; material at reorder level; site visit scheduled & day-before reminder | approvers, PM, site engineers, inspector |
 
+## Super admin sign-in
+
+The super admin signs in only at `https://<SUPER_ADMIN_HOST>/superadmin` (defaults to `APP_URL`'s host), e.g.
+`https://archflow.exonis.in/superadmin`. The normal `/login` page refuses super admin accounts with the usual
+"Invalid email or password", and on any other address (organisation domains, sub-addresses, previews) the super admin
+sign-in is unavailable and an existing super admin session is ended. Super admins have no password-reset link.
+
 ## Organisation addresses: free sub-address + optional own domain
 
 Every organisation gets a free address `<name>.<ORG_SUBDOMAIN_BASE>` (e.g. `instaarch.archflow.exonis.in`), assigned

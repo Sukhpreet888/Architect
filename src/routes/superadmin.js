@@ -9,11 +9,33 @@ const N = require('../notify');
 const B = require('../billing');
 const S = require('../services');
 const storage = require('../storage');
-const { PLANS, ROLES, isSuperAdmin, superAdminEmails } = require('../config');
+const { PLANS, ROLES, isSuperAdmin, superAdminEmails, superAdminHost, superAdminUrl } = require('../config');
+const { checkPassword } = require('../util');
 const { requireAuth, httpError } = require('../mw');
 const { today, addDays, int } = require('../util');
 
-const requireSuperAdmin = (req, res, next) => requireAuth(req, res, () => (isSuperAdmin(req.user) ? next() : next(httpError(404, 'Page not found.'))));
+// ---- super admin sign-in: only at SUPER_ADMIN_HOST/superadmin (e.g. archflow.exonis.in/superadmin)
+const onSuperAdminHost = (req) => req.hostname === superAdminHost();
+const loginPage = (res, status, extra = {}) => res.status(status).render('superadmin/login', { title: 'Super admin sign in', ...extra });
+router.get('/superadmin/login', (req, res) => {
+  if (!onSuperAdminHost(req)) return res.redirect(superAdminUrl('/superadmin/login'));
+  if (isSuperAdmin(req.user)) return res.redirect('/superadmin');
+  loginPage(res, 200);
+});
+router.post('/superadmin/login', async (req, res, next) => {
+  if (!onSuperAdminHost(req)) return next(httpError(404, 'Page not found.'));
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const u = superAdminEmails().includes(email) ? await db.get('SELECT * FROM users WHERE email = ?', email) : null;
+  if (!u || !u.email_verified || !checkPassword(req.body.password || '', u.password_hash)) return loginPage(res, 401, { errors: ['Invalid email or password.'], email });
+  req.session.userId = u.id;
+  req.session.orgId = undefined;
+  res.redirect('/superadmin');
+});
+
+const requireSuperAdmin = (req, res, next) => {
+  if (!req.user) return onSuperAdminHost(req) ? res.redirect('/superadmin/login') : next(httpError(404, 'Page not found.'));
+  return requireAuth(req, res, () => (isSuperAdmin(req.user) ? next() : next(httpError(404, 'Page not found.'))));
+};
 router.use('/superadmin', requireSuperAdmin);
 
 const STATUS_LABEL = { trial: 'Trial', trial_ended: 'Trial ended', active: 'Active', past_due: 'Payment due', cancelled: 'Suspended / cancelled' };
