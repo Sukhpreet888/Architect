@@ -34,10 +34,16 @@ router.post('/onboarding/workspace', requireAuth, async (req, res) => {
 });
 
 // ---- plan selection & checkout (shared by onboarding and billing upgrades)
-router.get(['/onboarding/plan', '/billing/plans'], requireOrg, perm('billing'), (req, res) => {
+/** A plan was chosen and paid for; it is waiting for approval, so the other plans are not offered. */
+const awaitingApproval = (req, res, next) => {
+  if (!req.pendingPlan) return next();
+  if (req.method === 'POST') req.flash('error', 'Your plan is waiting for approval by the administrator. You can change plans once it has been approved.');
+  res.redirect('/billing');
+};
+router.get(['/onboarding/plan', '/billing/plans'], requireOrg, perm('billing'), awaitingApproval, (req, res) => {
   res.render('billing/plans', { title: 'Select a subscription plan', plans: Object.values(PLANS), onboarding: req.path.startsWith('/onboarding') });
 });
-router.get('/billing/checkout', requireOrg, perm('billing'), async (req, res) => {
+router.get('/billing/checkout', requireOrg, perm('billing'), awaitingApproval, async (req, res) => {
   const plan = PLANS[req.query.plan];
   if (!plan) return res.redirect('/billing/plans');
   const usage = await S.orgUsage(req.org.id);
@@ -47,7 +53,7 @@ router.get('/billing/checkout', requireOrg, perm('billing'), async (req, res) =>
     upi: config.upi, upiLast, upiAmount: B.monthlyAmount({ ...req.org, plan: plan.key }),
   });
 });
-router.post('/billing/checkout', requireOrg, perm('billing'), async (req, res) => {
+router.post('/billing/checkout', requireOrg, perm('billing'), awaitingApproval, async (req, res) => {
   const plan = PLANS[req.body.plan];
   const onboarding = req.body.onboarding === '1';
   const fail = (msg) => { req.flash('error', msg); return res.redirect(`/billing/checkout?plan=${req.body.plan}${onboarding ? '&onboarding=1' : ''}`); };

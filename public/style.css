@@ -57,6 +57,11 @@ html.side-collapsed .side .me{flex-direction:column}html.side-collapsed .collaps
 .content{padding:4px 28px 48px;max-width:1360px;width:100%}
 .banner{margin:0 28px 6px;padding:9px 14px;background:var(--amber-soft);color:#6a4300;border:1px solid #f4dcae;border-radius:10px;font-size:13px}
 .banner.red{background:var(--red-soft);color:#7c1d16;border-color:#f3c4bf}
+.banner.blue{display:flex;align-items:flex-start;gap:8px;background:#eaf2ff;color:#173f7a;border-color:#c9dbf7}.banner.blue .ico{width:16px;height:16px;flex-shrink:0;margin-top:1px}
+.plan-pending-card{border:1px solid #c9dbf7;background:linear-gradient(180deg,#f5f9ff,#fff)}
+.plan-pending-card .pp-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.plan-pending-card .pp-price{font-size:26px;font-weight:700}.plan-pending-card .pp-price small{font-size:13px;color:var(--muted);font-weight:500}
+.pill-blue{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#eaf2ff;color:#173f7a;font-size:12px;font-weight:600}.pill-blue .ico{width:14px;height:14px}
 
 /* ---------- surfaces ---------- */
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;margin-bottom:16px;box-shadow:var(--shadow)}
