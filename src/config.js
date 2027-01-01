@@ -63,6 +63,14 @@ const config = {
 
 /** Platform super admins (approve UPI payments): comma-separated emails in SUPER_ADMIN_EMAILS. */
 const superAdminEmails = () => String(process.env.SUPER_ADMIN_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+/** The only host where the super admin may sign in and work: SUPER_ADMIN_HOST (e.g. archflow.exonis.in), else APP_URL's host. */
+const superAdminHost = () => String(process.env.SUPER_ADMIN_HOST || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/:].*$/, '')
+  || new URL(config.appUrl).hostname;
+const superAdminUrl = (p = '/superadmin') => {
+  const h = superAdminHost();
+  const app = new URL(config.appUrl);
+  return h === app.hostname ? `${app.origin}${p}` : `https://${h}${p}`;
+};
 const isSuperAdmin = (user) => !!user && !!user.email_verified && superAdminEmails().includes(String(user.email).toLowerCase());
 
 // ---------------------------------------------------------------- Plans (prices in Indian rupees per month)
@@ -201,7 +209,7 @@ Phase: Handover & Closeout
 `;
 
 module.exports = {
-  superAdminEmails, isSuperAdmin,
+  superAdminEmails, isSuperAdmin, superAdminHost, superAdminUrl,
   config, PLANS, TRIAL_LIMITS, ADDONS, ROLES, PERMS, PROJECT_TYPES, AREA_UNITS, SCOPES, PRIORITIES,
   TASK_STATUSES, INVOICE_STATUSES, PAYMENT_METHODS, EXPENSE_CATEGORIES, APPROVAL_TYPES, DECISIONS,
   INVOICE_REMINDERS, DEFAULT_TEMPLATE,
